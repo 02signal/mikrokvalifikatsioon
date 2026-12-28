@@ -250,6 +250,56 @@ test("source: trusted feed that DROPS entries (stale-feed regression) → commit
   assert.match(d.reason, /kaotaks kirjeid/);
 });
 
+// amos-ops#5772 (28.12.2026): kaks peatatud (hind kinnitamata) programmi kadusid feedist ilma
+// retired[] kirjeta ja värav keeldus kogu uuendusest. suspended[] on kolmas, nimetatud hulk.
+const suspendedRow = (id) => ({ id, name: id, provider: "X", providerType: "ülikool", field: "IT ja andmed", url: "https://x.example/" + id });
+const feedFor = (n, extra = {}) => ({ programs: Array.from({ length: n }, (_, i) => canonicalRow(i)), ...extra });
+const suspendedBase = {
+  feedUrl: "https://amos.example/catalog-feed.json",
+  trusted: true,
+  committedCount: 10
+};
+
+test("suspended: programmid, mis kadusid feedist ILMA suspended[]-ita, keelatakse (vaikne kahanemine)", () => {
+  const d = chooseCatalogSource({ ...suspendedBase, data: feedFor(8), committedKnownIds: new Set(["p-8", "p-9"]) });
+  assert.equal(d.use, "committed");
+  assert.match(d.reason, /kaotaks kirjeid/);
+});
+
+test("suspended: samad kaks id-d suspended[]-is → feed läheb läbi (põrand arvestab peatatuid)", () => {
+  const known = new Set(["p-8", "p-9"]);
+  const d = chooseCatalogSource({
+    ...suspendedBase,
+    data: feedFor(8, { suspended: [suspendedRow("p-8"), suspendedRow("p-9")] }),
+    committedKnownIds: known
+  });
+  assert.equal(d.use, "feed", d.reason);
+  assert.equal(d.entries.length, 8);
+});
+
+test("suspended: tundmatu id (varem kommititult tundmata) keelab feedi, põrand ei ole võltsitav", () => {
+  const d = chooseCatalogSource({
+    ...suspendedBase,
+    data: feedFor(8, { suspended: [suspendedRow("p-8"), suspendedRow("fake-1")] }),
+    committedKnownIds: new Set(["p-8", "p-9"])
+  });
+  assert.equal(d.use, "committed");
+  assert.match(d.reason, /suspended\[\] väidab tundmatu/);
+});
+
+test("suspended: id kattub aktiivse või mahavõetud programmiga, lisaväli või topelt → keeldub", () => {
+  const known = new Set(["p-8", "p-9", "p-0"]);
+  const active = chooseCatalogSource({ ...suspendedBase, data: feedFor(8, { suspended: [suspendedRow("p-0"), suspendedRow("p-8")] }), committedKnownIds: known });
+  assert.equal(active.use, "committed");
+  assert.match(active.reason, /kattub aktiivse/);
+  const extra = chooseCatalogSource({ ...suspendedBase, data: feedFor(8, { suspended: [{ ...suspendedRow("p-8"), priceText: "100 €" }, suspendedRow("p-9")] }), committedKnownIds: known });
+  assert.equal(extra.use, "committed");
+  assert.match(extra.reason, /lubamatu väli/);
+  const dup = chooseCatalogSource({ ...suspendedBase, data: feedFor(8, { suspended: [suspendedRow("p-8"), suspendedRow("p-8")] }), committedKnownIds: known });
+  assert.equal(dup.use, "committed");
+  assert.match(dup.reason, /dubleeritud/);
+});
+
 test("source: trusted, well-formed, NON-regressing feed → feed (opt-in works)", () => {
   // When the AMOS feed is fixed + known-good, trusting it re-enables it.
   const feedEntries = Array.from({ length: C + 5 }, (_, i) => canonicalRow(i));

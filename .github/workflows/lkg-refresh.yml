@@ -85,7 +85,7 @@ jobs:
           # must be true for either path; a false verification already failed the
           # step above, this is belt-and-braces.
           ADDED="$(jq -r '.newlyAdded | length' "$S")"
-          WITHDRAWN="$(jq -r '.newlyWithdrawn | length' "$S")"
+          WITHDRAWN="$(jq -r '(.newlyWithdrawn | length) + ((.newlySuspended // []) | length)' "$S")"
           VERIFIED="$(jq -r '.verified' "$S")"
           echo "newly_added=$ADDED" >> "$GITHUB_OUTPUT"
           echo "newly_withdrawn=$WITHDRAWN" >> "$GITHUB_OUTPUT"

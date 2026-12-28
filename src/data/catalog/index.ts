@@ -213,6 +213,51 @@ export function retiredEntriesError(value: unknown, activeIds: Set<string>): str
   return null;
 }
 
+/**
+ * Public-safe fields a `feed.suspended[]` row may carry (amos-ops#5772): a
+ * programme whose price AMOS could not re-verify (status "suspended") is not on
+ * sale and not a measured withdrawal, so the feed names it in this third list.
+ * Identity fields only; an unlisted key fails the whole feed, same as retired[].
+ */
+const SUSPENDED_ENTRY_KEYS = new Set(["id", "name", "provider", "providerType", "field", "url"]);
+
+export type SuspendedCatalogEntry = {
+  id: string;
+  name: string;
+  provider: string;
+  providerType: string;
+  field: string;
+  url: string;
+};
+
+/** Validate a `suspended[]` array. A suspended id may not be active or retired in the same feed. */
+export function suspendedEntriesError(value: unknown, activeIds: Set<string>, retiredIds: Set<string>): string | null {
+  if (!Array.isArray(value)) return "suspended ei ole massiiv";
+  const seen = new Set<string>();
+  for (const row of value) {
+    if (!isPlainObject(row)) return "suspended kirje pole objekt";
+    const extra = Object.keys(row).filter((key) => !SUSPENDED_ENTRY_KEYS.has(key));
+    if (extra.length) return `suspended kirjel on lubamatu väli: ${extra[0]}`;
+    if (typeof row.id !== "string" || !CANONICAL_PROGRAM_ID.test(row.id)) {
+      return `suspended kirje id on vigane: ${String(row.id)}`;
+    }
+    if (seen.has(row.id)) return `dubleeritud suspended id: ${row.id}`;
+    if (activeIds.has(row.id)) return `suspended id kattub aktiivse programmiga: ${row.id}`;
+    if (retiredIds.has(row.id)) return `suspended id kattub mahavõetud programmiga: ${row.id}`;
+    seen.add(row.id);
+    if (typeof row.name !== "string" || !row.name.trim()) return `suspended kirjel ${row.id} puudub name`;
+    if (typeof row.provider !== "string" || !row.provider.trim()) return `suspended kirjel ${row.id} puudub provider`;
+    if (typeof row.providerType !== "string" || !(PROVIDER_TYPES as readonly string[]).includes(row.providerType)) {
+      return `suspended kirjel ${row.id} on vigane providerType`;
+    }
+    if (typeof row.field !== "string" || !(CATALOG_FIELDS as readonly string[]).includes(row.field)) {
+      return `suspended kirjel ${row.id} on vigane field`;
+    }
+    if (typeof row.url !== "string" || !/^https?:\/\//.test(row.url)) return `suspended kirjel ${row.id} on vigane url`;
+  }
+  return null;
+}
+
 type LkgFeed = {
   schemaVersion: string;
   generatedAt: string;
@@ -224,6 +269,8 @@ type LkgFeed = {
   /** Programmes AMOS has MEASURED as withdrawn (isMkvalMeasuredWithdrawal). Optional
    * for backward compatibility with older committed snapshots; absent means `[]`. */
   retired?: RetiredCatalogEntry[];
+  /** Programmes AMOS holds as `suspended` (price unverifiable). Optional; absent means `[]`. */
+  suspended?: SuspendedCatalogEntry[];
 };
 
 function requirePairedLkgFeed(value: unknown): LkgFeed {
@@ -246,6 +293,12 @@ function requirePairedLkgFeed(value: unknown): LkgFeed {
     const retiredError = retiredEntriesError(feed.retired, activeIds);
     if (retiredError) throw new Error(`LKG kataloogifeedi retired[] on vigane: ${retiredError}`);
   }
+  if (feed.suspended !== undefined) {
+    const activeIds = new Set(feed.programs.map((p) => p.id).filter((id): id is string => typeof id === "string"));
+    const retiredIds = new Set((feed.retired ?? []).map((r) => r.id));
+    const suspendedError = suspendedEntriesError(feed.suspended, activeIds, retiredIds);
+    if (suspendedError) throw new Error(`LKG kataloogifeedi suspended[] on vigane: ${suspendedError}`);
+  }
   return feed as LkgFeed;
 }
 
@@ -263,6 +316,11 @@ export const committedRetired: RetiredCatalogEntry[] = pairedLkgFeed.retired ?? 
  * moodustab mitte-regressiooni PÕRANDA (aktiivsed + mahavõetud ei tohi kunagi kahaneda). */
 export const committedRetiredCount = committedRetired.length;
 
+/** Kommititud snapshoti peatatud programmid (`suspended[]`). Loevad mitte-regressiooni põrandasse
+ * ja identiteedi-põhja, et peatamine ei blokeeriks uuendust (amos-ops#5772). */
+export const committedSuspended: SuspendedCatalogEntry[] = pairedLkgFeed.suspended ?? [];
+export const committedSuspendedCount = committedSuspended.length;
+
 /**
  * Iga programmi id, mida see sait juba TEAB kommititud snapshotist — kas
  * praegu aktiivsena või juba varem mahavõetuna. See on identiteedi-põhi
@@ -278,7 +336,8 @@ const committedActiveIds = new Set(
   committedActive.map((entry) => entry.id).filter((id): id is string => typeof id === "string")
 );
 const committedRetiredIds = new Set(committedRetired.map((entry) => entry.id));
-export const committedKnownIds = new Set<string>([...committedActiveIds, ...committedRetiredIds]);
+const committedSuspendedIds = new Set(committedSuspended.map((entry) => entry.id));
+export const committedKnownIds = new Set<string>([...committedActiveIds, ...committedRetiredIds, ...committedSuspendedIds]);
 
 export type CatalogSourceName = "committed" | "feed";
 type FeedResult = {
@@ -399,11 +458,29 @@ export function chooseCatalogSource(opts: {
   // mahavõetud kokku peavad katma kommititud põranda. Nii annab AMOS-i SELETATUD
   // kahanemine (programm liigub programs[]-ist retired[]-i) läbi täpselt, samas
   // kui katkine voog (kirjed lihtsalt kaovad, ilma retired[] kirjeta) jääb kinni.
-  const floor = entries.length + retired.length;
+  // `suspended[]` — peatatud (hind kinnitamata) programmid: ei müüda ega ole mahavõetud.
+  // Tundmatu id või vigane kuju keelab kogu feedi, nagu retired[]-il; põrandasse arvestatakse.
+  let suspendedCount = 0;
+  if (obj && Object.hasOwn(obj, "suspended")) {
+    const activeIds = new Set(raw.map((p) => p.id).filter((id): id is string => typeof id === "string"));
+    const retiredIds = new Set(retired.map((r) => r.id));
+    const suspendedError = suspendedEntriesError(obj.suspended, activeIds, retiredIds);
+    if (suspendedError) return { use: "committed", reason: `usaldatud feedi suspended[] on vigane: ${suspendedError}` };
+    const suspendedRows = obj.suspended as SuspendedCatalogEntry[];
+    const unknownSuspended = suspendedRows.find((row) => !committedKnownIds.has(row.id));
+    if (unknownSuspended) {
+      return {
+        use: "committed",
+        reason: `usaldatud feedi suspended[] väidab tundmatu programmi peatamist (id: ${unknownSuspended.id}) — pole varem kommititud kataloogis tuntud`
+      };
+    }
+    suspendedCount = suspendedRows.length;
+  }
+  const floor = entries.length + retired.length + suspendedCount;
   if (floor < committedCount) {
     return {
       use: "committed",
-      reason: `usaldatud feed kaotaks kirjeid (${entries.length} aktiivset + ${retired.length} mahavõetut = ${floor} < kommititud ${committedCount}) → keeldun`
+      reason: `usaldatud feed kaotaks kirjeid (${entries.length} aktiivset + ${retired.length} mahavõetut + ${suspendedCount} peatatut = ${floor} < kommititud ${committedCount}) → keeldun`
     };
   }
   const checkedAt = obj ? (isoDate(obj.checkedAt) ?? LOCAL_CHECKED_AT) : LOCAL_CHECKED_AT;
@@ -423,7 +500,7 @@ export function chooseCatalogSource(opts: {
  */
 async function loadCatalogSource(): Promise<FeedResult> {
   if (!FEED_URL || !FEED_TRUSTED) {
-    const decision = chooseCatalogSource({ feedUrl: FEED_URL, trusted: FEED_TRUSTED, data: null, committedCount: committedActiveCount + committedRetiredCount, committedKnownIds });
+    const decision = chooseCatalogSource({ feedUrl: FEED_URL, trusted: FEED_TRUSTED, data: null, committedCount: committedActiveCount + committedRetiredCount + committedSuspendedCount, committedKnownIds });
     if (decision.use === "committed") console.warn(`[catalog] ${decision.reason}`);
     return committedResult();
   }
@@ -449,7 +526,7 @@ async function loadCatalogSource(): Promise<FeedResult> {
   } finally {
     clearTimeout(timeout);
   }
-  const decision = chooseCatalogSource({ feedUrl: FEED_URL, trusted: FEED_TRUSTED, data, committedCount: committedActiveCount + committedRetiredCount, committedKnownIds });
+  const decision = chooseCatalogSource({ feedUrl: FEED_URL, trusted: FEED_TRUSTED, data, committedCount: committedActiveCount + committedRetiredCount + committedSuspendedCount, committedKnownIds });
   if (decision.use === "feed") {
     console.log(`[catalog] usaldatud AMOS feed (mitte-regresseeruv): ${decision.entries.length} programmi, ${decision.retired.length} mahavõetut (${FEED_URL})`);
     const generatedAt = typeof (data as Record<string, unknown>).generatedAt === "string"

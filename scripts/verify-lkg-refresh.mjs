@@ -65,6 +65,8 @@ import {
   committedKnownIds,
   committedRetired,
   committedRetiredCount,
+  committedSuspended,
+  committedSuspendedCount,
   declaredContentHashError,
   eapReviewOf,
   matchesJsonContentType,
@@ -135,7 +137,7 @@ async function verify({ feedUrl, ccUrl, receiptUrl }) {
     feedUrl,
     trusted: true,
     data: feedData,
-    committedCount: committedActiveCount + committedRetiredCount,
+    committedCount: committedActiveCount + committedRetiredCount + committedSuspendedCount,
     committedKnownIds
   });
   if (decision.use !== "feed") {
@@ -181,6 +183,11 @@ async function verify({ feedUrl, ccUrl, receiptUrl }) {
   const committedRetiredIds = new Set(committedRetired.map((e) => e.id));
   const committedActiveIds = new Set(committedCatalog.map((e) => e.id));
   const newlyWithdrawn = summaryReasonEntries(decision.retired.filter((r) => !committedRetiredIds.has(r.id)));
+  // Peatatud (suspended[]) programmid: avalikust katalogist kaovad, aga ei ole mahavõetud.
+  // Uus peatamine on sisuline muutus (programm kaob saidilt) ja ootab inimese ülevaatust.
+  const candidateSuspended = Array.isArray(feedData.suspended) ? feedData.suspended : [];
+  const committedSuspendedIds = new Set(committedSuspended.map((e) => e.id));
+  const newlySuspended = summaryReasonEntries(candidateSuspended.filter((e) => !committedSuspendedIds.has(e.id)));
   const newlyAdded = summaryReasonEntries(
     decision.entries.filter((e) => !committedKnownIds.has(e.id) && !committedActiveIds.has(e.id))
   );
@@ -206,9 +213,12 @@ async function verify({ feedUrl, ccUrl, receiptUrl }) {
       changed,
       committedActiveCount,
       committedRetiredCount,
+      committedSuspendedCount,
+      candidateSuspendedCount: candidateSuspended.length,
       candidateActiveCount: decision.entries.length,
       candidateRetiredCount: decision.retired.length,
       newlyWithdrawn,
+      newlySuspended,
       newlyAdded,
       newEapReview,
       contentHash: feedData.contentHash,
@@ -234,6 +244,11 @@ function prBody(summary) {
     lines.push("");
   } else {
     lines.push("Uusi mahavõtte ei ole.");
+    lines.push("");
+  }
+  if (summary.newlySuspended?.length) {
+    lines.push(`**Peatatud — hind kinnitamata (${summary.newlySuspended.length}):** programm kaob saidilt, kuni allikalt on hind uuesti kinnitatud; see ei ole mahavõtt.`);
+    for (const e of summary.newlySuspended) lines.push(`- ${e.name} — ${e.provider} (\`${e.id}\`)`);
     lines.push("");
   }
   if (summary.newEapReview?.length) {
