@@ -93,13 +93,18 @@ test("invariant: valvur ei peida suurt osa kataloogist", () => {
 
 // ---- Käsitsi kinnitatud EHIS-i konfliktilahendused (omanik 14.10.2026: Muusikapsühholoogia 2026/27 = 15 EAP) ----
 import conflictResolutions from "../src/data/ehisConflictResolutions.json" with { type: "json" };
+import lkgFeed from "../src/data/catalog/credential-commons-lkg/catalog-feed.json" with { type: "json" };
+
+// Mahavõetud programmi rida jääb faili kehtima, kuni retired[] seda nimetab; ainult tundmatu id on surnud rida.
+const retiredIds = new Set((lkgFeed.retired ?? []).map((r) => r.id));
 
 test("kinnitatud lahendus: iga rida viitab olemasolevale EHIS-i kandidaadile ja annab selle EAP-d ilma 'vajab kontrolli' märketa", () => {
   const rows = Object.entries(conflictResolutions.resolutions);
   assert.ok(rows.length >= 1);
   for (const [id, row] of rows) {
     const e = catalog.find((x) => x.slug === id);
-    assert.ok(e, `${id}: programmi pole kataloogis (surnud rida)`);
+    if (!e && retiredIds.has(id)) continue; // mahavõetud (retired[]): rida ei blokeeri lkg-refreshi
+    assert.ok(e, `${id}: programmi pole kataloogis ega retired[]-is (surnud rida)`);
     const candidate = ehisCurricula.find((c) => c.ehis_kood === row.ehis_kood);
     assert.ok(candidate, `${id}: EHIS-i koodi ${row.ehis_kood} pole snapshotis`);
     assert.equal(e.ehis.authoritative, true, id);
@@ -112,7 +117,8 @@ test("kinnitatud lahendus: iga rida viitab olemasolevale EHIS-i kandidaadile ja 
 
 test("Muusikapsühholoogia 2026/27 näitab 15 EAP-d; kinnitamata konfliktikirjed jäävad märgituks (ei valita vaikselt)", () => {
   const music = catalog.find((x) => x.slug === "eesti-muusika-ja-teatriakadeemia-muusikapsuhholoogia");
-  assert.equal(music.ects, 15);
+  if (music) assert.equal(music.ects, 15);
+  else assert.ok(retiredIds.has("eesti-muusika-ja-teatriakadeemia-muusikapsuhholoogia"), "Muusikapsühholoogia puudub kataloogist ega ole retired[]-is");
   // Kinnitamata konfliktikirjed (sama nimi, erinev EAP) ei tohi saada EAP-d automaatselt.
   for (const e of catalog.filter((x) => x.eapReview?.reasons.includes("ehis-konflikt"))) {
     assert.equal(e.ects, null, `${e.slug}: kinnitamata konflikt ei tohi EAP-d avaldada`);

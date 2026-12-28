@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { FIELD_ISCED, FIELD_OTHER, fieldLabel, matchProgrammes, parsePriceEur, topicScore } from "../src/lib/suunatest-match.ts";
 import fieldReview from "../src/data/suunatestFieldReview.json" with { type: "json" };
 import { catalog } from "../src/data/catalog/index.ts";
+import lkgFeed from "../src/data/catalog/credential-commons-lkg/catalog-feed.json" with { type: "json" };
 
 const prog = (slug, field, code, extra = {}) => ({
   slug, name: slug, provider: "P", url: `https://s.example/${slug}`, field, ects: 6,
@@ -206,7 +207,9 @@ test("päris kataloog: igal kaardil on silt, mis ei lähe vastuollu väravaga; r
   assert.deepEqual(unreviewed, [], "uus EHIS-i rühmata programm vajab rida src/data/suunatestFieldReview.json (värav ei lase seda valdkonda sokutada)");
   // Ülevaatuse fail ei tohi sisaldada surnud ridu.
   const slugsReal = new Set(real.map((p) => p.slug));
-  for (const slug of Object.keys(fieldReview.fields)) assert.ok(slugsReal.has(slug), `surnud rida ${slug}`);
+  // Mahavõetud programmi rida (retired[]) ei ole surnud: see ei blokeeri lkg-refreshi.
+  const retiredIds = new Set((lkgFeed.retired ?? []).map((r) => r.id));
+  for (const slug of Object.keys(fieldReview.fields)) assert.ok(slugsReal.has(slug) || retiredIds.has(slug), `surnud rida ${slug}`);
 });
 
 test("vorm teadmata: 'ainult veebis' ei kinnita seda, programm jääb, järjestub alla ja märgitakse", () => {
