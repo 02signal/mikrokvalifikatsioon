@@ -361,19 +361,6 @@
       "url": "https://mikrokvalifikatsioon.ee/kataloog/eesti-muusika-ja-teatriakadeemia-muusikaproduktsioon-ja-laulukirjutamine/"
     },
     {
-      "@id": "https://mikrokvalifikatsioon.ee/kataloog/eesti-muusika-ja-teatriakadeemia-muusikapsuhholoogia/",
-      "@type": "MicroCredential",
-      "ectsCredits": 15,
-      "field": "terviseteadus",
-      "language": "et",
-      "name": "Mikrokraadiprogramm: Muusikapsühholoogia 2026/2027",
-      "provider": {
-        "@type": "Organization",
-        "name": "Eesti Muusika- ja Teatriakadeemia"
-      },
-      "url": "https://mikrokvalifikatsioon.ee/kataloog/eesti-muusika-ja-teatriakadeemia-muusikapsuhholoogia/"
-    },
-    {
       "@id": "https://mikrokvalifikatsioon.ee/kataloog/tallinna-tehnikakorgkool-aja-ja-rahajuhtimine-mudelprojekteerimises/",
       "@type": "MicroCredential",
       "ectsCredits": 6,
@@ -1521,7 +1508,7 @@
       "@id": "https://mikrokvalifikatsioon.ee/kataloog/tartu-ulikool-innovatsiooni-meistriklass/",
       "@type": "MicroCredential",
       "ectsCredits": 18,
-      "field": "haridus",
+      "field": "muu",
       "language": "et",
       "name": "Innovatsiooni meistriklass",
       "provider": {
@@ -1549,11 +1536,6 @@
       "ectsCredits": 15,
       "field": "disain ja loovus",
       "language": "et",
-      "learningOutcome": [
-        "Mõtestab oma tegevust kaasaegse teatrikäsitluse ja pedagoogika kontekstis",
-        "Mõtestab ja väärtustab end õpetajana ja loova tegevuse juhendajana",
-        "Rakendab töös kaasaegseid õpetamismeetodeid ja teatritehnikaid"
-      ],
       "name": "Kaasaegne teatriõpetus",
       "provider": {
         "@type": "Organization",
@@ -1870,9 +1852,9 @@
       "url": "https://mikrokvalifikatsioon.ee/kataloog/tartu-ulikool-videomangude-narratiivid/"
     }
   ],
-  "checkedAt": "2026-12-14",
-  "generatedAt": "2026-12-14T01:16:31.000Z",
-  "runRef": "mkval_20261214T011631Z",
+  "checkedAt": "2026-12-29",
+  "generatedAt": "2026-12-29T13:20:48.000Z",
+  "runRef": "mkval_20261229T132048Z",
   "schemaVersion": "amos.mkval.catalog_cc_export/v1",
-  "sourceFeedHash": "sha256:1054683ef51b6ef3fff9cc0b7c95c80b6c99fcc4cdc05e2cc609611108da10d2"
+  "sourceFeedHash": "sha256:c0e34f87f0834613afb48a87f56bd09ba5767e220ef2b7d0c64dd82eb029c813"
 }
