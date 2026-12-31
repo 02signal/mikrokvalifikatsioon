@@ -60,22 +60,22 @@ const canonicalPath = `/teema/${topic.slug}/`;
 
 const fullTitle = `${topic.label} mikrokraad ja mikrokvalifikatsioon`;
 const title = fullTitle.length <= 66 ? fullTitle : `${topic.label} – mikrokraadid`;
-const description = `${entries.length} ${labelLower} mikrokraadi ja mikrokvalifikatsiooni ${providersInTopic.length} koolist${ectsRangeText ? `, maht ${ectsRangeText}` : ""}${priceRangeText ? `, hind ${priceRangeText}` : ""} – võrdle õpiväljundeid, mahtu ja hinda. Seotud: ${topic.synonyms.join(", ")}.`;
-
-// Extractable intent intro (1—2 lauset) — kuvatud lehel JA WebPage.description'is,
-// nii et AI-assistendid saavad oskuse/teema kokkuvõtte kohe kätte.
-const introText =
-  `${topic.label} (${labelLower}) õppeks on kataloogis ${entries.length} mikrokraadi ja mikrokvalifikatsiooni ${providersInTopic.length} koolist` +
-  `${degreeCount > 0 && qualCount > 0 ? ` – ${degreeCount} ülikooli mikrokraadi ja ${qualCount} koolitusettevõtte mikrokvalifikatsiooni` : ""}` +
-  `${ectsRangeText ? `. Maht ${ectsRangeText}` : ""}${priceRangeText ? `, hind ${priceRangeText}` : ""}.`;
+// Sama ulatus lehel, otsingukirjelduses ja JSON-LD-s. Tühi hind ega
+// puuduv EAP ei kuulu vahemikku, ka siis, kui programm sobib teemaga.
+const coverage = (count: number) => count < entries.length ? ` (${count} programmi kohta)` : "";
+const priceSummary = priceRangeText ? `Tasulise õppe hind ${priceRangeText}${coverage(prices.length)}.` : "";
+const introText = [
+  `Teemal „${labelLower}“ leiad ${entries.length} programmi ${providersInTopic.length} koolist.`,
+  ectsRangeText ? `Maht ${ectsRangeText}${coverage(ectsVals.length)}.` : "",
+  priceSummary,
+].filter(Boolean).join(" ");
+const description = introText;
 
 const faq = [
   { q: `Kust leiab ${labelLower} mikrokraadi?`,
-    a: `${labelLower} mikrokraadi ja mikrokvalifikatsiooni pakub ${providersInTopic.length} kooli: ${providersInTopic.join(", ")}. Kõik ${entries.length} programmi on allpool koos õpiväljundite, mahu ja hinnaga.` },
+    a: `Selle teemaga seotud programme pakuvad järgmised õppeasutused – ${providersInTopic.join(", ")}. Ava programmi leht, et vaadata õpiväljundeid ja kontrollida andmeid kooli juures.` },
   { q: `Kui palju maksab ${labelLower} mikrokraad?`,
-    a: priceRangeText
-      ? `Selle teema programmid maksavad umbes ${priceRangeText}${freeCount ? `, ${freeCount} on mõnele sihtrühmale rahastatud` : ""}. Täpne hind on iga programmi juures.`
-      : `Hind on iga programmi juures ja kooli lehel.` },
+    a: [priceSummary, freeCount ? `Mõnele sihtrühmale on õpe tasuta ${freeCount} programmi puhul.` : "", "Täpne hind ja tingimused kontrolli kooli lehelt."].filter(Boolean).join(" ") },
   ...(degreeCount > 0 && qualCount > 0
     ? [{ q: `${topic.label}: mikrokraad või mikrokvalifikatsioon?`,
         a: `Sellel teemal on ${degreeCount} ülikooli mikrokraadi (annavad EAP-sid, sageli tasemeõppes arvestatavad) ja ${qualCount} koolitusettevõtte või rakenduskõrgkooli mikrokvalifikatsiooni (kiirem praktiline oskus). Vali eesmärgi järgi.` }]
@@ -203,7 +203,7 @@ const schema = {
                 <p class="prog-facts">
                   {entry.field && <span class="tag">{entry.field}</span>}
                   {entry.ects != null && <span>{entry.ects} EAP</span>}
-                  {entry.priceText && <span>{entry.priceText}</span>}
+                  <span>{entry.priceText || "Kontrolli hinda kooli lehelt"}</span>
                   {entry.format && <span>{entry.format}</span>}
                 </p>
               </li>

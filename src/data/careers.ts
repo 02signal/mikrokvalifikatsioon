@@ -1,5 +1,6 @@
-import { catalog } from "./catalog";
-import { cleanOutcomeTexts } from "./outcomes";
+import { catalog } from "./catalog/index.ts";
+import { cleanOutcomeTexts } from "./outcomes.ts";
+import { securityTerms } from "./skillSynonyms.ts";
 
 // Karjäärilehed (#3). Iga karjäär seob rolli kataloogi programmidega ja tõstab esile
 // "portfoolio-sõbralikud" programmid (kus saab teha päris töid / praktilise väljundi).
@@ -22,7 +23,7 @@ export const CAREER_DEFS: CareerDef[] = [
   { slug: "raamatupidaja", role: "Raamatupidaja", intro: "Raamatupidaja hoiab ettevõtte arvepidamise korras ja aruanded õiged.", match: ["raamatupida", "arvestus", "maksund", "accounting", "finantsarvestus"] },
   { slug: "turundusspetsialist", role: "Turundusspetsialist", intro: "Turundusspetsialist toob kliendid kohale ja kasvatab brändi.", match: ["turund", "marketing", "bränd", "sotsiaalmeedia", "sisuturund", "reklaam"] },
   { slug: "personalijuht", role: "Personalijuht (HR)", intro: "Personalijuht hoolitseb värbamise, töösuhete ja inimeste arengu eest.", match: ["personalijuh", "personali juht", "värbami", "töösuhe", "talendijuh", "human resource"] },
-  { slug: "kuberturve", role: "Küberturbe spetsialist", intro: "Küberturbe spetsialist kaitseb ettevõtte andmeid ja süsteeme.", match: ["küberturve", "küberturbe", "infoturve", "infoturbe", "cyber", "andmekaitse"] },
+  { slug: "kuberturve", role: "Küberturbe spetsialist", intro: "Küberturbe spetsialist kaitseb ettevõtte andmeid ja süsteeme.", match: [...securityTerms, "cyber", "andmekaitse"] },
   { slug: "ux-disainer", role: "UX-disainer", intro: "UX-disainer teeb toote kasutajale lihtsaks, selgeks ja meeldivaks.", match: ["kasutajakogemus", "ux", "kasutajaliides", "teenusedisain", "disain"] }
 ];
 

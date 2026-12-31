@@ -1,5 +1,6 @@
-import { catalog } from "./catalog";
-import { cleanOutcomeTexts } from "./outcomes";
+import { catalog } from "./catalog/index.ts";
+import { cleanOutcomeTexts } from "./outcomes.ts";
+import { securityTerms } from "./skillSynonyms.ts";
 
 // Programmaatilised teema-/oskusemaandumislehed (pSEO).
 // Kureeritud mõistekaart: iga teema seob otsingusõna(d) andmete vastu. Leht tekib
@@ -42,7 +43,7 @@ export const TOPIC_DEFS: TopicDef[] = [
   { slug: "turundus", label: "Turundus", synonyms: ["marketing", "digiturundus", "bränding", "sisuturundus"], match: ["turund", "marketing", "bränd", "reklaam", "sotsiaalmeedia"] },
   { slug: "muuk", label: "Müük ja kliendisuhted", synonyms: ["sales", "kliendihaldus", "läbirääkimised"], match: ["müügi", "müük", "sales", "kliendisuh", "kliendihald", "läbirääki"] },
   { slug: "personalijuhtimine", label: "Personalijuhtimine (HR)", synonyms: ["HR", "värbamine", "talendijuhtimine", "human resources"], match: ["personalijuh", "personali juht", "värbami", "human resource", "töösuhe", "talendijuh"] },
-  { slug: "kuberturve", label: "Küberturve ja infoturve", synonyms: ["cybersecurity", "infoturve", "andmekaitse", "GDPR"], match: ["küberturve", "küberturbe", "infoturve", "infoturbe", "cyber", "andmekaitse", "gdpr"] },
+  { slug: "kuberturve", label: "Küberturve ja infoturve", synonyms: ["küberturvalisus", "infoturvalisus", "cybersecurity", "andmekaitse", "GDPR"], match: [...securityTerms, "cyber", "andmekaitse", "gdpr"] },
   { slug: "programmeerimine", label: "Programmeerimine ja tarkvaraarendus", synonyms: ["coding", "tarkvaraarendus", "veebiarendus", "Python"], match: ["programmeeri", "tarkvaraaren", "tarkvara aren", "veebiaren", "full-stack", "arendaja", "pythoni"] },
   { slug: "haridus", label: "Õpetaja ja haridus", synonyms: ["pedagoogika", "õpetajakoolitus", "didaktika"], match: ["õpetaj", "pedagoog", "didaktik", "kasvataja", "haridusvald"] },
   { slug: "haridustehnoloogia", label: "Haridustehnoloogia ja e-õpe", synonyms: ["e-õpe", "digiõpe", "õpidisain"], match: ["haridustehnoloog", "e-õpe", "e-õppe", "digiõpe", "õpidisain"] },
