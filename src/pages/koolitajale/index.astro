@@ -237,7 +237,7 @@ const schema = {
             </p>
           </div>
 
-          <form class="lead-form" data-provider-form data-site-lead-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} data-source-site="mikrokvalifikatsioon.ee">
+          <form method="post" class="lead-form" data-provider-form data-site-lead-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} data-source-site="mikrokvalifikatsioon.ee">
             <div class="form-grid">
               <div class="field">
                 <label for="pgProgram">Programmi nimi *</label>
@@ -268,7 +268,8 @@ const schema = {
               <input type="checkbox" name="consentList" required />
               <span>Kinnitan, et tegu on avaliku programmiga ja andmeid tohib kataloogis avaldada. Lisame info pärast allika kontrolli.</span>
             </label>
-            <button class="btn btn-primary" type="submit">Saada programm kataloogi</button>
+            <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+            <button class="btn btn-primary" type="submit" disabled>Saada programm kataloogi</button>
             <p class="form-note" data-provider-note>Kontrollime info kooli avalikult lehelt ja lisame kirje koos kontrollkuupäevaga. Kui automaatne saatmine ei tööta, avaneb e-kirja varuvariant.</p>
           </form>
 
@@ -353,6 +354,8 @@ const schema = {
           ? "Avasime e-kirja programmi detailidega – vajuta Saada. Su kontakti panime juba kirja."
           : "Avasime e-kirja programmi detailidega – vajuta saatmiseks Saada.";
       });
+      form?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+      form?.querySelector("[data-form-help]")?.remove();
     </script>
   </body>
 </html>

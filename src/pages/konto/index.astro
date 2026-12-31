@@ -144,7 +144,7 @@ const schema = {
           </div>
 
           <div class="pm-card" style="max-width:580px">
-            <form data-auth-form data-site-lead-form data-source-site="mikrokvalifikatsioon.ee">
+            <form method="post" data-auth-form data-site-lead-form data-source-site="mikrokvalifikatsioon.ee">
               <p class="pm-modehint" data-mode-hint="signup">
                 <strong>Uus siin?</strong> Jäta e-post, pane linnuke nõusoleku juurde - hoiame su valikud alles.
               </p>
@@ -169,7 +169,8 @@ const schema = {
                 </span>
               </label>
               <p class="pm-error" data-auth-error hidden></p>
-              <button class="pm-btn pm-btn-primary" type="submit" data-auth-submit>
+              <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+              <button class="pm-btn pm-btn-primary" type="submit" disabled data-auth-submit>
                 <span data-auth-submit-label>Saada mulle link</span> <span class="arr" aria-hidden="true">→</span>
               </button>
               <div class="pm-reassure">
@@ -953,6 +954,8 @@ const schema = {
         if (checkEmailEl) checkEmailEl.textContent = email;
         showScreen("check");
       });
+      authForm?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+      authForm?.querySelector("[data-form-help]")?.remove();
 
       // Track lead_form_start üks kord
       let leadStarted = false;

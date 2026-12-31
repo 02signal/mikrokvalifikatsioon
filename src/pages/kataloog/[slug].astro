@@ -245,11 +245,12 @@ const pageOgDescription = entry ? entry.summary : pageDescription;
 
           <div class="interest" data-interest data-slug={entry.slug} data-field={entry.field} data-provider={entry.provider}>
             <button type="button" class="btn btn-interest" data-interest-btn>♥ Mind huvitab see programm</button>
-            <form class="interest-form" data-interest-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} hidden>
+            <form method="post" class="interest-form" data-interest-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} hidden>
               <p data-interest-msg><strong>Aitäh, huvi märgitud!</strong> Anna e-mail, siis teavitame, kui avaneb uus vastuvõtt või lisandub sarnane programm.</p>
               <div class="interest-row">
                 <input type="email" name="email" placeholder="sinu@email.ee" autocomplete="email" aria-label="E-mail" required />
-                <button type="submit" class="btn btn-primary">Teavita mind</button>
+                <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+                <button type="submit" disabled class="btn btn-primary">Teavita mind</button>
               </div>
             </form>
           </div>
@@ -630,6 +631,8 @@ const pageOgDescription = entry ? entry.summary : pageDescription;
             const msg = box.querySelector("[data-interest-msg]");
             if (msg) msg.innerHTML = sent ? "<strong>Aitäh!</strong> Teavitame sind, kui midagi muutub." : "Avasime e-kirja varuvariandi – vajuta saatmiseks Saada.";
           });
+          form?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+          form?.querySelector("[data-form-help]")?.remove();
         }
       </script>
     )}

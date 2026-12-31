@@ -285,13 +285,14 @@ const schema = {
             <h2>Anna teada, kui Eestis lisandub uusi mikrokvalifikatsioone</h2>
             <p>Jäta oma e-post – saadame kirja, kui kataloogi lisandub uus mikrokvalifikatsioon või mikrokraadi õppekava. Ei rämpsposti, saad iga hetk loobuda.</p>
           </div>
-          <form id="subscribe-form" class="subscribe-form" novalidate>
+          <form method="post" id="subscribe-form" class="subscribe-form" novalidate>
             <input type="hidden" name="topic" value="mikrokvalifikatsioon" />
             <input type="hidden" name="field" value={topic.slug} />
             <label class="sr-only" for="subscribe-email">E-post</label>
             <input id="subscribe-email" name="email" type="email" required autocomplete="email"
               placeholder="sinu@epost.ee" data-track-event="lead_form_start" data-track-label="topic_subscribe" />
-            <button type="submit" class="btn btn-primary" data-track-event="lead_form_submit_attempt" data-track-label="topic_subscribe">Telli teavitus</button>
+            <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+            <button type="submit" disabled class="btn btn-primary" data-track-event="lead_form_submit_attempt" data-track-label="topic_subscribe">Telli teavitus</button>
           </form>
           <p id="subscribe-msg" class="subscribe-msg" role="status" aria-live="polite"></p>
           <p class="subscribe-fine">Vastutav töötleja: Ettevõtluskeskus OÜ. Loe <a href="/privaatsus/">privaatsusteatist</a>.</p>
@@ -401,6 +402,8 @@ const schema = {
             analytics.digiteekaartTrack?.('lead_form_submit', { form_name: 'topic_subscribe', field, delivery: 'webhook' });
           }
         });
+        f?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+        f?.querySelector("[data-form-help]")?.remove();
       }
     </script>
   </body>

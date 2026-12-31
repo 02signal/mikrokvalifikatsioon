@@ -205,7 +205,7 @@ const schema = {
           </div>
           <ul class="pkg-list" data-pkg-list></ul>
           <div class="pkg-match" data-pkg-match hidden></div>
-          <form class="lead-form" data-pkg-form data-site-lead-form>
+          <form method="post" class="lead-form" data-pkg-form data-site-lead-form>
             <div class="form-grid">
               <div class="field">
                 <label for="pkgEmail">E-mail *</label>
@@ -214,7 +214,8 @@ const schema = {
             </div>
             <div class="inline-actions">
               <a class="btn btn-primary" href="/konto/" data-pkg-account data-track-event="cta_click" data-track-label="pkg_to_account">Salvesta see pakett ja loo konto</a>
-              <button class="btn btn-secondary" type="submit">Teavita mind sobivast</button>
+              <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+              <button class="btn btn-secondary" type="submit" disabled>Teavita mind sobivast</button>
               <button type="button" class="btn btn-secondary" data-pkg-clear>Tühjenda see pakett</button>
             </div>
             <p class="form-note" data-pkg-account-help>
@@ -758,6 +759,8 @@ const schema = {
             ? "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti."
             : "Avasime e-kirja varuvariandi – vajuta saatmiseks Saada.";
       });
+      pkgForm?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+      pkgForm?.querySelector("[data-form-help]")?.remove();
 
       renderPkg();
     </script>

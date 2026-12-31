@@ -206,7 +206,7 @@ const schema = {
             <h2>Ei leidnud sobivat? Ütle, mida otsid.</h2>
             <p>Kui sulle vajalikku mikrokvalifikatsiooni veel pole, anna teada. Kogume nõudlust ja teavitame sind, kui selline lisandub.</p>
           </div>
-          <form class="lead-form" data-demand-form data-site-lead-form data-source-site="mikrokvalifikatsioon.ee">
+          <form method="post" class="lead-form" data-demand-form data-site-lead-form data-source-site="mikrokvalifikatsioon.ee">
             <div class="form-grid">
               <div class="field full">
                 <label for="demandSkill">Mis oskust või teemat otsid? *</label>
@@ -224,7 +224,8 @@ const schema = {
                 <input id="demandEmail" name="email" type="email" autocomplete="email" placeholder="sinu@email.ee" />
               </div>
             </div>
-            <button class="btn btn-primary" type="submit">Saada soov</button>
+            <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+            <button class="btn btn-primary" type="submit" disabled>Saada soov</button>
             <p class="form-note" data-demand-note>Soovi saab saata ka ilma e-mailita. Kui automaatne saatmine ei tööta, avaneb e-kirja varuvariant.</p>
           </form>
         </div>
@@ -444,6 +445,8 @@ const schema = {
             : "Avasime e-kirja varuvariandi – vajuta saatmiseks Saada.";
         demandForm.reset();
       });
+      demandForm?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+      demandForm?.querySelector("[data-form-help]")?.remove();
     </script>
   </body>
 </html>

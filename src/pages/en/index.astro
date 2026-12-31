@@ -156,7 +156,7 @@ const langAlternates = [
               We're testing demand for a wider European catalog. Tell us who you are and we'll notify you.
             </p>
           </div>
-          <form class="lead-form" data-en-form data-site-lead-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} data-source-site="mikrokvalifikatsioon.ee/en">
+          <form method="post" class="lead-form" data-en-form data-site-lead-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} data-source-site="mikrokvalifikatsioon.ee/en">
             <div class="form-grid">
               <div class="field">
                 <label for="enRole">I am a…</label>
@@ -180,7 +180,8 @@ const langAlternates = [
               <input type="checkbox" name="consent" required />
               <span>I agree that Ettevõtluskeskus OÜ may use my data to reply and to notify me about the catalogue.</span>
             </label>
-            <button class="btn btn-primary" type="submit">Notify me</button>
+            <p data-form-help>If the form does not load, email <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+            <button class="btn btn-primary" type="submit" disabled>Notify me</button>
             <p class="form-note" data-en-note>We reply within one business day. If automatic sending fails, an email draft opens as a fallback.</p>
           </form>
         </div>
@@ -272,6 +273,8 @@ const langAlternates = [
             ? "Too many requests right now - please try again in a few minutes."
             : "We opened an email draft – press send to finish.";
       });
+      form?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+      form?.querySelector("[data-form-help]")?.remove();
     </script>
   </body>
 </html>
