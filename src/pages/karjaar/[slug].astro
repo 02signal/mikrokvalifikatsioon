@@ -5,7 +5,8 @@ import Nav from "../../components/Nav.astro";
 import Footer from "../../components/Footer.astro";
 import "../../styles/global.css";
 import { careers, type Career } from "../../data/careers";
-import { fieldsWithSlug, catalogCheckedAt } from "../../data/catalog";
+import { fieldsWithSlug, catalogUpdatedAt } from "../../data/catalog";
+import { topicBySlug } from "../../data/topics";
 import { toCourse } from "../../data/courseSchema";
 import LaborDemandStats from "../../components/LaborDemandStats.astro";
 import SalaryStats from "../../components/SalaryStats.astro";
@@ -34,7 +35,8 @@ const { entries, portfolio } = career;
 const careerIsco = CAREER_ISCO[career.slug] ?? "2";
 const careerSubmajor = CAREER_SUBMAJOR[career.slug] ?? "";
 const roleLower = career.role.replace(/\s*\(.*?\)\s*/g, "").toLowerCase();
-const checkedAtText = catalogCheckedAt.split("-").reverse().join(".");
+const updatedAtText = catalogUpdatedAt.split("-").reverse().join(".");
+const broaderTopic = career.matchIntroOnly ? topicBySlug.get(career.slug) : undefined;
 const otherEntries = entries.filter((e) => !portfolio.includes(e));
 const fieldsCovered = fieldsWithSlug.filter((f) => entries.some((e) => e.field === f.field));
 
@@ -114,7 +116,12 @@ const schema = {
           <span class="eyebrow">Karjäärirada</span>
           <h1>{career.role}: kuidas alustada ja läbi lüüa</h1>
           <p>{career.intro}</p>
-          <p class="report-date">Andmed kontrollitud: {checkedAtText}</p>
+          {broaderTopic && (
+            <p>Siin on õppekavad, mille nimes, kirjelduses või eesmärgis on valdkond eraldi välja toodud.
+              {" "}<a href={`/teema/${broaderTopic.slug}/`}>Vaata ka programme, kus teema esineb õpiväljundites</a>.
+            </p>
+          )}
+          <p class="report-date">Kataloogi uuendati {updatedAtText}. Vastuvõtu aega kontrolli kooli lehelt.</p>
         </div>
       </section>
 
@@ -174,7 +181,7 @@ const schema = {
       {otherEntries.length > 0 && (
         <section class="white">
           <div class="section-inner">
-            <h2 class="block-title">Kõik {career.role} õppega seotud programmid ({entries.length})</h2>
+            <h2 class="block-title">{portfolio.length ? "Teised seotud programmid" : "Seotud programmid"} ({otherEntries.length})</h2>
             <ul class="prog-grid">
               {otherEntries.map((entry) => (
                 <li class="prog-card">

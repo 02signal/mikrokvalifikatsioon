@@ -5,7 +5,7 @@ import Nav from "../../components/Nav.astro";
 import Footer from "../../components/Footer.astro";
 import "../../styles/global.css";
 import { topics, topicOutcomes, type Topic } from "../../data/topics";
-import { fieldsWithSlug, catalogCheckedAt, catalogUpdatedAt } from "../../data/catalog";
+import { fieldsWithSlug, catalogUpdatedAt } from "../../data/catalog";
 import { parsePriceEur, toCourse } from "../../data/courseSchema";
 import { plausiblePriceEur } from "../../data/priceGuard";
 
@@ -15,7 +15,6 @@ export function getStaticPaths() {
 
 const { topic } = Astro.props as { topic: Topic };
 const entries = topic.entries;
-const checkedAtText = catalogCheckedAt.split("-").reverse().join(".");
 const updatedAtText = catalogUpdatedAt.split("-").reverse().join(".");
 const labelLower = topic.label.replace(/\s*\(.*?\)\s*/g, "").toLowerCase();
 
@@ -69,11 +68,10 @@ const introText = [
   ectsRangeText ? `Maht ${ectsRangeText}${coverage(ectsVals.length)}.` : "",
   priceSummary,
 ].filter(Boolean).join(" ");
-const description = introText;
 
 const faq = [
   { q: `Kust leiab ${labelLower} mikrokraadi?`,
-    a: `Selle teemaga seotud programme pakuvad järgmised õppeasutused – ${providersInTopic.join(", ")}. Ava programmi leht, et vaadata õpiväljundeid ja kontrollida andmeid kooli juures.` },
+    a: `${providersInTopic.length === 1 ? "Õppe pakkuja on" : "Õppe pakkujad on"} ${providersInTopic.join(", ")}. Ava programmi leht ja kontrolli vastuvõtu tingimusi kooli lehelt.` },
   { q: `Kui palju maksab ${labelLower} mikrokraad?`,
     a: [priceSummary, freeCount ? `Mõnele sihtrühmale on õpe tasuta ${freeCount} programmi puhul.` : "", "Täpne hind ja tingimused kontrolli kooli lehelt."].filter(Boolean).join(" ") },
   ...(degreeCount > 0 && qualCount > 0
@@ -127,7 +125,7 @@ const schema = {
   <head>
     <Seo
       title={title}
-      description={description}
+      description={introText}
       canonicalPath={canonicalPath}
       ogTitle={`${topic.label} – mikrokraadid Eestis`}
       ogDescription={`${entries.length} programmi ${providersInTopic.length} koolist: õpiväljundid, maht ja hind ühes kohas.`}
@@ -153,7 +151,7 @@ const schema = {
           {topic.synonyms.length > 0 && (
             <p class="syn">Seotud otsingud: {topic.synonyms.join(" · ")}</p>
           )}
-          <p class="report-date">Andmestik uuendatud: {updatedAtText}. Avalikud allikafaktid kontrollitud: {checkedAtText}</p>
+          <p class="report-date">Kataloogi uuendati {updatedAtText}. Andmete kontrollimise kuupäeva näed iga programmi lehel.</p>
         </div>
       </section>
 

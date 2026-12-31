@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MIN_MATCHES, TOPIC_DEFS, topicBySlug } from "../src/data/topics.ts";
-import { CAREER_DEFS, careerBySlug } from "../src/data/careers.ts";
+import { CAREER_DEFS, careerBySlug, matchesCareer } from "../src/data/careers.ts";
 import { catalog } from "../src/data/catalog/index.ts";
 import { cleanOutcomeTexts } from "../src/data/outcomes.ts";
 import { skillSynonyms } from "../src/data/skillSynonyms.ts";
@@ -29,14 +29,36 @@ test("oskuste otsing seob lühikese ja pika sõnakuju mõlemas suunas", () => {
   }
 });
 
-test("kataloogi pealkirja või õpiväljundi vaste jõuab mõlemale avalikule lehele", () => {
+test("üksik küberturbe õpiväljund ei tõsta muud eriala karjäärisoovituseks", () => {
+  const def = CAREER_DEFS.find((item) => item.slug === "kuberturve");
+  const entry = {
+    name: "Kaubaveo korraldus", summary: "Praktiline õpe", goalText: "Planeerib vedusid",
+    outcomes: ["Rakendab küberturvalisuse põhimõtteid."],
+  };
+  assert.equal(matchesCareer(def, entry), false);
+  for (const key of ["name", "summary", "goalText"]) {
+    assert.ok(matchesCareer(def, { ...entry, [key]: "Küberturvalisuse juhtimine logistikas" }));
+  }
+});
+
+test("teema katab ka õpiväljundid, karjäärileht nõuab otsesemat seost", () => {
   const expected = catalog.filter((entry) =>
     [entry.name, ...cleanOutcomeTexts(entry)].some((text) => /(?:küber|info)turvalis/i.test(text))
   );
-  for (const [page, threshold] of [[topicBySlug.get("kuberturve"), MIN_MATCHES], [careerBySlug.get("kuberturve"), 1]]) {
-    if (expected.length >= threshold) assert.ok(page, "piisava kattega leht peab olemas olema");
-    if (!page) continue;
-    const slugs = new Set(page.entries.map((entry) => entry.slug));
+  const topic = topicBySlug.get("kuberturve");
+  if (expected.length >= MIN_MATCHES) assert.ok(topic);
+  if (topic) {
+    const slugs = new Set(topic.entries.map((entry) => entry.slug));
     for (const entry of expected) assert.ok(slugs.has(entry.slug), entry.slug);
+  }
+  const direct = catalog.filter((entry) =>
+    [entry.name, entry.summary, entry.goalText].some((text) => /(?:küber|info)turvalis/i.test(text))
+  );
+  const career = careerBySlug.get("kuberturve");
+  for (const entry of direct) assert.ok(career?.entries.includes(entry), entry.slug);
+  for (const entry of career?.entries ?? []) {
+    assert.ok([entry.name, entry.summary, entry.goalText].some((text) =>
+      career.match.some((term) => text?.toLowerCase().includes(term))
+    ), entry.slug);
   }
 });
