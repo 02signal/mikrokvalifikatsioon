@@ -4,10 +4,11 @@ import Footer from "../../components/Footer.astro";
 import "../../styles/global.css";
 import Nav from "../../components/Nav.astro";
 import { catalog, providers, fields, fieldsWithSlug, providersWithSlug, catalogCheckedAt, catalogUpdatedAt } from "../../data/catalog";
-import { topicBySlug } from "../../data/topics";
+import { topicBySlug, topicLanguages } from "../../data/topics";
 import { outboundUrl } from "../../data/courseSchema";
 import { ehisCadenceNote, ehisFetchedAt, ehisProgrammeCount, ehisProviderCount } from "../../data/ehisFacts";
 
+const securityTopic = topicBySlug.get("kuberturve");
 const checkedAtText = catalogCheckedAt.split("-").reverse().join(".");
 const updatedAtText = catalogUpdatedAt.split("-").reverse().join(".");
 const ehisFetchedAtText = ehisFetchedAt.slice(0, 10).split("-").reverse().join(".");
@@ -129,12 +130,13 @@ const schema = {
             </div>
           </div>
           <p class="field-help" data-catalog-count role="status">{catalog.length} võrreldavat programmi</p>
-          {topicBySlug.has("kuberturve") && (
+          {securityTopic && (
             <p class="field-help" data-security-topic hidden>
               Nimeotsing hõlmab nii küberturvet kui ka infoturvet.{" "}
               <a href="/teema/kuberturve/" data-track-event="cta_click" data-track-label="catalog_to_kuberturve">
                 Vaata ka programme, kus küberturve on osa õppest
-              </a>
+              </a>{" "}
+              Teemalehel näed kõiki koole ja õppekeeli ({topicLanguages(securityTopic.entries)}).
             </p>
           )}
 

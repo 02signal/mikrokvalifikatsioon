@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MIN_MATCHES, TOPIC_DEFS, topicBySlug } from "../src/data/topics.ts";
+import { readFileSync } from "node:fs";
+import { MIN_MATCHES, TOPIC_DEFS, programmeLanguage, topicBySlug, topicLanguages } from "../src/data/topics.ts";
 import { CAREER_DEFS, careerBySlug, matchesCareer } from "../src/data/careers.ts";
 import { catalog } from "../src/data/catalog/index.ts";
 import { cleanOutcomeTexts } from "../src/data/outcomes.ts";
@@ -74,4 +75,26 @@ test("kataloogi nimeotsing leiab küberturbe eri sõnakujude korral sama õppe",
   for (const q of ["", "AI", "küberturbe juhtimine", "küberturbetest", "tööohutus", "turvalisus", "andmekaitse"]) {
     assert.deepEqual(catalogNameTerms(q), [q.toLowerCase()]);
   }
+});
+
+test("teema ja karjäär näitavad programmi õppekeelt ka eestikeelse nime korral", () => {
+  for (const [language, text] of [
+    ["et", "Õpe eesti keeles"], ["en", "Õpe inglise keeles"], ["ru", "Õpe vene keeles"],
+    [null, "Õppekeel on märkimata"], [undefined, "Õppekeel on märkimata"],
+  ]) {
+    assert.equal(programmeLanguage({ name: "Küberohud", language }), text);
+  }
+  for (const path of ["teema", "karjaar"]) {
+    const src = readFileSync(new URL(`../src/pages/${path}/[slug].astro`, import.meta.url), "utf8");
+    const cards = [...src.matchAll(/<li class="prog-card[^"]*">([\s\S]*?)<\/li>/g)];
+    assert.ok(cards.length > 0);
+    for (const [, card] of cards) assert.match(card, /\{programmeLanguage\(entry\)\}/);
+  }
+});
+
+test("laiem teemavalik loeb iga programmi õppekeelt üks kord ka tundmatu keele korral", () => {
+  const entries = ["en", null, "et", "ru", "en", undefined].map(language => ({ language }));
+  assert.equal(topicLanguages(entries), "eesti 1, inglise 2, vene 1, märkimata 2");
+  const src = readFileSync(new URL("../src/pages/kataloog/index.astro", import.meta.url), "utf8");
+  assert.match(src, /data-security-topic[\s\S]*?topicLanguages\(securityTopic\.entries\)/);
 });

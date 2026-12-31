@@ -4,7 +4,7 @@ import CategoryMark from "../../components/CategoryMark.astro";
 import Nav from "../../components/Nav.astro";
 import Footer from "../../components/Footer.astro";
 import "../../styles/global.css";
-import { topics, topicOutcomes, type Topic } from "../../data/topics";
+import { programmeLanguage, topics, topicOutcomes, type Topic } from "../../data/topics";
 import { fieldsWithSlug, catalogUpdatedAt } from "../../data/catalog";
 import { parsePriceEur, toCourse } from "../../data/courseSchema";
 import { plausiblePriceEur } from "../../data/priceGuard";
@@ -201,6 +201,7 @@ const schema = {
                 <a class="prog-name" href={`/kataloog/${entry.slug}/`} data-track-event="cta_click" data-track-label="topic_to_detail">{entry.name}</a>
                 <p class="prog-prov">{entry.provider}</p>
                 <p class="prog-facts">
+                  <span>{programmeLanguage(entry)}</span>
                   {entry.field && <span class="tag">{entry.field}</span>}
                   {entry.ects != null && <span>{entry.ects} EAP</span>}
                   <span>{entry.priceText || "Kontrolli hinda kooli lehelt"}</span>

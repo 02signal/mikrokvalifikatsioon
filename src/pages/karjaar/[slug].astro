@@ -6,7 +6,7 @@ import Footer from "../../components/Footer.astro";
 import "../../styles/global.css";
 import { careers, type Career } from "../../data/careers";
 import { fieldsWithSlug, catalogUpdatedAt } from "../../data/catalog";
-import { topicBySlug } from "../../data/topics";
+import { programmeLanguage, topicBySlug } from "../../data/topics";
 import { toCourse } from "../../data/courseSchema";
 import LaborDemandStats from "../../components/LaborDemandStats.astro";
 import SalaryStats from "../../components/SalaryStats.astro";
@@ -167,6 +167,7 @@ const schema = {
                   <a class="prog-name" href={`/kataloog/${entry.slug}/`} data-track-event="cta_click" data-track-label="career_to_portfolio">{entry.name}</a>
                   <p class="prog-prov">{entry.provider}</p>
                   <p class="prog-facts">
+                    <span>{programmeLanguage(entry)}</span>
                     {entry.field && <span class="tag">{entry.field}</span>}
                     {entry.ects != null && <span>{entry.ects} EAP</span>}
                     {entry.priceText && <span>{entry.priceText}</span>}
@@ -188,6 +189,7 @@ const schema = {
                   <a class="prog-name" href={`/kataloog/${entry.slug}/`} data-track-event="cta_click" data-track-label="career_to_detail">{entry.name}</a>
                   <p class="prog-prov">{entry.provider}</p>
                   <p class="prog-facts">
+                    <span>{programmeLanguage(entry)}</span>
                     {entry.field && <span class="tag">{entry.field}</span>}
                     {entry.ects != null && <span>{entry.ects} EAP</span>}
                     {entry.priceText && <span>{entry.priceText}</span>}
