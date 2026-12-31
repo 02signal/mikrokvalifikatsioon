@@ -29,6 +29,14 @@ export type SkillCluster = { id: string; label: string; terms: string[] };
 // sisaldu sõnas „küberturvalisuse“. Pelk „turvalisus“ oleks liiga lai.
 export const securityTerms = ["küberturve", "küberturbe", "küberturvalis", "infoturve", "infoturbe", "infoturvalis"];
 
+// Nimeotsingus laiendame ainult tervet otsisõna. Näiteks „küberturbe
+// juhtimine“ jääb täpseks fraasiks. Üldisemaid seoseid näitab teemaleht.
+export function catalogNameTerms(query: string): string[] {
+  const term = query.trim().toLowerCase();
+  return /^(küber|info)tur(ve|vet|be|valisus|valisuse|valisust)$/.test(term)
+    ? [...securityTerms] : [term];
+}
+
 export const skillSynonyms: SkillCluster[] = [
   {
     id: "andmete-visualiseerimine",

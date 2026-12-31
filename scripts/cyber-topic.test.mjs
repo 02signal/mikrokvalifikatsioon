@@ -4,7 +4,7 @@ import { MIN_MATCHES, TOPIC_DEFS, topicBySlug } from "../src/data/topics.ts";
 import { CAREER_DEFS, careerBySlug, matchesCareer } from "../src/data/careers.ts";
 import { catalog } from "../src/data/catalog/index.ts";
 import { cleanOutcomeTexts } from "../src/data/outcomes.ts";
-import { skillSynonyms } from "../src/data/skillSynonyms.ts";
+import { catalogNameTerms, skillSynonyms } from "../src/data/skillSynonyms.ts";
 import { expandQuery } from "../src/lib/skill-match.ts";
 
 test("teema ja karjäär tunnevad liitsõnu, kuid mitte üldist turvalisust", () => {
@@ -60,5 +60,18 @@ test("teema katab ka õpiväljundid, karjäärileht nõuab otsesemat seost", () 
     assert.ok([entry.name, entry.summary, entry.goalText].some((text) =>
       career.match.some((term) => text?.toLowerCase().includes(term))
     ), entry.slug);
+  }
+});
+
+test("kataloogi nimeotsing leiab küberturbe eri sõnakujude korral sama õppe", () => {
+  const name = "riskide ja küberturvalisuse juhtimine logistikas";
+  for (const q of ["küberturve", "KÜBERTURBE", " Küberturvalisus ", "küberturvet", "infoturvalisus", "infoturve", "infoturbe"]) {
+    const terms = catalogNameTerms(q);
+    assert.ok(terms.some(t => name.includes(t)), q);
+    assert.ok(terms.some(t => "infoturbe spetsialist".includes(t)), q);
+    assert.ok(!terms.some(t => "laste turvalisus ja andmekaitse".includes(t)), q);
+  }
+  for (const q of ["", "AI", "küberturbe juhtimine", "küberturbetest", "tööohutus", "turvalisus", "andmekaitse"]) {
+    assert.deepEqual(catalogNameTerms(q), [q.toLowerCase()]);
   }
 });
