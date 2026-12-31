@@ -255,6 +255,8 @@ const schema = {
     </div>
 
     <style is:global>
+      /* Väikesel ekraanil ei tohi pikk programmi nimi venitada ka fikseeritud küpsisevalikut. */
+      .report-hero h1, [data-catalog-list] { overflow-wrap: anywhere; }
       /* .measure-card on display:grid, mis kirjutab UA [hidden]{display:none} üle —
          ilma selleta uuendab filter ainult loendurit, aga kaardid jäävad nähtavale. */
       .measure-card[hidden] { display: none; }

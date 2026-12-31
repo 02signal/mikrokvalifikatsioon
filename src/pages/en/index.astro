@@ -149,18 +149,17 @@ const langAlternates = [
       <section id="notify" class="ice">
         <div class="section-inner lead-section">
           <div class="lead-promise">
-            <span class="kicker">Tell us what you need</span>
-            <h2>We're exploring a Europe-wide view. Be first to know.</h2>
-            <p>
-              Today this is the catalogue of Estonia's microcredentials and microdegrees.
-              We're testing demand for a wider European catalog. Tell us who you are and we'll notify you.
-            </p>
+            <span class="kicker">Catalogue updates</span>
+            <h2>Hear about new microcredentials</h2>
+            <p>Subscribe by email for updates from Ettevõtluskeskus OÜ. You can unsubscribe at any time.</p>
+            <p>Have a question? <a href={emailHref} data-track-event="email_click" data-track-label="en_notify_question">Email us directly</a>. We reply within one business day.</p>
           </div>
           <form method="post" class="lead-form" data-en-form data-site-lead-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} data-source-site="mikrokvalifikatsioon.ee/en">
             <div class="form-grid">
               <div class="field">
-                <label for="enRole">I am a…</label>
+                <label for="enRole">Your role (optional)</label>
                 <select id="enRole" name="role">
+                  <option value="">Prefer not to say</option>
                   <option value="learner">Learner / career changer</option>
                   <option value="employer">Employer</option>
                   <option value="provider">Training provider</option>
@@ -171,18 +170,15 @@ const langAlternates = [
                 <label for="enEmail">Email *</label>
                 <input id="enEmail" name="email" type="email" required autocomplete="email" />
               </div>
-              <div class="field full">
-                <label for="enMessage">Optional: what are you looking for?</label>
-                <textarea id="enMessage" name="message" placeholder="E.g. data analytics microcredentials in the Baltics, fundable by an employer."></textarea>
-              </div>
             </div>
             <label class="checkbox">
               <input type="checkbox" name="consent" required />
-              <span>I agree that Ettevõtluskeskus OÜ may use my data to reply and to notify me about the catalogue.</span>
+              <span>I agree to receive email updates about new microcredentials from Ettevõtluskeskus OÜ.</span>
             </label>
             <p data-form-help>If the form does not load, email <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
-            <button class="btn btn-primary" type="submit" disabled>Notify me</button>
-            <p class="form-note" data-en-note>We reply within one business day. If automatic sending fails, an email draft opens as a fallback.</p>
+            <button class="btn btn-primary" type="submit" disabled>Request updates</button>
+            <p class="form-note" data-en-note role="status" aria-live="polite">To subscribe, confirm your email using the link in the confirmation message.</p>
+            <p class="form-note"><a href="/privaatsus/">Privacy notice (in Estonian)</a></p>
           </form>
         </div>
       </section>
@@ -239,7 +235,10 @@ const langAlternates = [
 
       form?.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!form.reportValidity()) return;
+        const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (!button || button.disabled || !form.reportValidity()) return;
+        button.disabled = true;
+        if (note) note.textContent = "Sending…";
         const payload = Object.fromEntries(new FormData(form).entries());
         track("lead_form_submit_attempt", { form_name: "en_notify", source_site: "mikrokvalifikatsioon.ee/en", role: String(payload.role || "") });
         // AMOS ratified ingress (topic_subscribe); source normalised to mikrokvalifikatsioon_ee.
@@ -251,27 +250,20 @@ const langAlternates = [
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ kind: "topic_subscribe", topic: "mikrokvalifikatsioon", email: payload.email, source_site: "mikrokvalifikatsioon_ee" })
           });
-          sent = response.ok;
+          sent = response.ok && (await response.json())?.ok === true;
           rateLimited = response.status === 429;
         } catch {
           sent = false;
         }
-        // A 429 is the rate limiter working as designed, not a failure - do
-        // not fall through to the mailto fallback for it.
-        if (!sent && !rateLimited) {
-          const body = encodeURIComponent(`Role: ${payload.role || "-"}\nEmail: ${payload.email || "-"}\nLooking for: ${payload.message || "-"}`);
-          window.location.href = `mailto:info@mikrokvalifikatsioon.ee?subject=${encodeURIComponent("Microcredentials catalogue - notify me")}&body=${body}`;
-        }
-        // Only a confirmed AMOS webhook success counts as a submit - mailto
-        // is a fallback for a failed request, not a conversion.
+        button.disabled = false;
         if (sent) {
           track("lead_form_submit", { form_name: "en_notify", source_site: "mikrokvalifikatsioon.ee/en", role: String(payload.role || ""), delivery: "amos" });
         }
         if (note) note.textContent = sent
-          ? "Thanks! We've got your details and will be in touch."
+          ? "Check your inbox and spam folder. Use the link in the confirmation email to subscribe."
           : rateLimited
             ? "Too many requests right now - please try again in a few minutes."
-            : "We opened an email draft – press send to finish.";
+            : "We could not verify your request. If no confirmation arrives, try again later or email us directly.";
       });
       form?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
       form?.querySelector("[data-form-help]")?.remove();
