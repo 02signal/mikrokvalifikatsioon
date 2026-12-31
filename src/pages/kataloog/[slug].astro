@@ -246,12 +246,19 @@ const pageOgDescription = entry ? entry.summary : pageDescription;
           <div class="interest" data-interest data-slug={entry.slug} data-field={entry.field} data-provider={entry.provider}>
             <button type="button" class="btn btn-interest" data-interest-btn>♥ Mind huvitab see programm</button>
             <form method="post" class="interest-form" data-interest-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} hidden>
-              <p data-interest-msg><strong>Aitäh, huvi märgitud!</strong> Anna e-mail, siis teavitame, kui avaneb uus vastuvõtt või lisandub sarnane programm.</p>
+              <p>Selle programmi vastuvõttu kontrolli kooli lehelt.</p>
+              <p id="interest-scope">
+                Tellides nõustud, et Ettevõtluskeskus OÜ saadab sulle e-postiga teateid uutest mikrokvalifikatsioonidest.
+                Edastame sinu e-posti aadressi ja valdkonna „{entry.field}“. Saad igal ajal loobuda.
+                <a href="/privaatsus/">Privaatsusteade</a>
+              </p>
               <div class="interest-row">
-                <input type="email" name="email" placeholder="sinu@email.ee" autocomplete="email" aria-label="E-mail" required />
+                <input type="email" name="email" placeholder="sinu@email.ee" autocomplete="email" aria-label="E-post" aria-describedby="interest-scope" required />
                 <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
-                <button type="submit" disabled class="btn btn-primary">Teavita mind</button>
+                <button type="submit" disabled class="btn btn-primary">Telli teavitused</button>
               </div>
+              <p data-interest-msg role="status" aria-live="polite"></p>
+              <p data-interest-help hidden><a href="mailto:info@mikrokvalifikatsioon.ee">Kirjuta meile</a></p>
             </form>
           </div>
 
@@ -586,6 +593,8 @@ const pageOgDescription = entry ? entry.summary : pageDescription;
       .interest-form { margin-top: 14px; max-width: 480px; }
       .interest-form[hidden] { display: none; }
       .interest-form p { color: rgba(255, 255, 255, 0.88); margin: 0 0 10px; font-size: 0.95rem; }
+      .interest-form a { color: inherit; text-decoration: underline; }
+      .interest-form [data-interest-msg]:not(:empty) { margin-top: 12px; }
       .interest-row { display: flex; gap: 10px; flex-wrap: wrap; }
       .interest-row input { flex: 1 1 200px; min-width: 0; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.96); color: #212121; }
       .interest-row .btn { white-space: nowrap; }
@@ -612,24 +621,33 @@ const pageOgDescription = entry ? entry.summary : pageDescription;
           });
           form?.addEventListener("submit", async (event) => {
             event.preventDefault();
-            if (!form.reportValidity()) return;
+            const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+            if (!button || button.disabled || !form.reportValidity()) return;
+            const msg = box.querySelector("[data-interest-msg]");
+            const help = box.querySelector<HTMLElement>("[data-interest-help]");
+            if (help) help.hidden = true;
+            if (msg) msg.textContent = "Saadan…";
+            button.disabled = true;
             const email = String(new FormData(form).get("email") || "");
             track("lead_form_submit_attempt", { form_name: "interest_waitlist", programme_slug: slug });
             // AMOS ratifitseeritud sissevool (topic_subscribe); programmi valdkond läheb `field`-i.
             let sent = false;
+            let rateLimited = false;
             try {
               const r = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "topic_subscribe", topic: "mikrokvalifikatsioon", email, field, source_site: "mikrokvalifikatsioon_ee" }) });
-              sent = r.ok;
+              rateLimited = r.status === 429;
+              sent = r.ok && (await r.json())?.ok === true;
             } catch { sent = false; }
-            if (!sent) {
-              const body = encodeURIComponent("E-mail: " + email + "\nProgramm: " + slug + " (" + provider + ")");
-              window.location.href = `mailto:info@mikrokvalifikatsioon.ee?subject=${encodeURIComponent("Huvi programmi vastu: " + slug)}&body=${body}`;
-            }
+            button.disabled = false;
+            if (msg) msg.textContent = sent
+              ? "Kontrolli oma e-posti. Teavituste saamiseks kinnita tellimus kirjas oleva lingiga. Kui kirja ei tule, vaata ka rämpsposti."
+              : rateLimited
+                ? "Praegu on päringuid liiga palju. Proovi mõne minuti pärast uuesti."
+                : "Tellimuse vastuvõtmist ei õnnestunud kontrollida. Kui kinnituskirja ei tule, proovi hiljem uuesti või kirjuta meile.";
+            if (help) help.hidden = sent || rateLimited;
             if (sent) {
               track("lead_form_submit", { form_name: "interest_waitlist", programme_slug: slug, delivery: "amos" });
             }
-            const msg = box.querySelector("[data-interest-msg]");
-            if (msg) msg.innerHTML = sent ? "<strong>Aitäh!</strong> Teavitame sind, kui midagi muutub." : "Avasime e-kirja varuvariandi – vajuta saatmiseks Saada.";
           });
           form?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
           form?.querySelector("[data-form-help]")?.remove();

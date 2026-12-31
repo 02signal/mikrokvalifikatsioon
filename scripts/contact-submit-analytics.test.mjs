@@ -52,7 +52,9 @@ function browser(responses) {
   const dataLayer = [];
   const location = { href: "https://example.test/", pathname: "/", search: "" };
   const note = {};
-  const form = { reportValidity: () => true, reset() {} };
+  const help = {};
+  const button = { disabled: false };
+  const form = { reportValidity: () => true, reset() {}, querySelector: () => button };
   const attrs = { email, topic: "mikrokvalifikatsioon", field: "oskused" };
   const context = createContext({
     brand: "mikrokvalifikatsioon",
@@ -76,7 +78,7 @@ function browser(responses) {
       requests.push({ url, kind: JSON.parse(options.body).kind });
       assert.ok(status, "unexpected fetch");
       if (status === "offline") throw new Error("offline fixture");
-      return { status, ok: status === 200 };
+      return { status, ok: status === 200, json: async () => ({ ok: status === 200 }) };
     },
     form,
     f: form,
@@ -86,7 +88,8 @@ function browser(responses) {
     slug: "fixture-programme",
     provider: "fixture-provider",
     field: attrs.field,
-    box: { querySelector: () => note },
+    help,
+    box: { querySelector: selector => selector === "[data-interest-help]" ? help : note },
   });
   context.sessionStorage.getItem = context.sessionStorage.get.bind(context.sessionStorage);
   context.sessionStorage.setItem = context.sessionStorage.set.bind(context.sessionStorage);
@@ -96,7 +99,7 @@ function browser(responses) {
 
 const forms = [
   { path: "pages/index.astro", name: "form", eventForm: "suunatest_vorm", delivery: "amos", helpers: ["track"], fallbackOn429: false },
-  { path: "pages/kataloog/[slug].astro", name: "form", eventForm: "interest_waitlist", delivery: "amos", helpers: ["track"], fallbackOn429: true },
+  { path: "pages/kataloog/[slug].astro", name: "form", eventForm: "interest_waitlist", delivery: "amos", helpers: ["track"], fallbackOn429: false },
   { path: "pages/valdkond/[slug].astro", name: "form", eventForm: "field_subscribe", delivery: "amos", helpers: ["track"], fallbackOn429: true },
   { path: "pages/teema/[slug].astro", name: "f", eventForm: "topic_subscribe", delivery: "webhook", helpers: [], fallbackOn429: true },
 ];
@@ -115,7 +118,13 @@ for (const { path, name, eventForm, delivery, helpers, fallbackOn429 } of forms)
       runInContext(script, observed.context);
       await observed.context.submit({ preventDefault() {} });
       assert.deepEqual(observed.requests, [{ url: "/api/subscribe", kind: "topic_subscribe" }]);
-      assert.equal(observed.location.href.startsWith("mailto:"), status !== 200 && (status !== 429 || fallbackOn429));
+      if (eventForm === "interest_waitlist") {
+        assert.equal(observed.location.href, "https://example.test/", "keep the email fallback a deliberate choice");
+        assert.match(observed.context.msg.textContent, status === 200 ? /kinnita tellimus/ : status === 429 ? /mõne minuti/ : /proovi hiljem/);
+        assert.equal(observed.context.help.hidden, status === 200 || status === 429);
+      } else {
+        assert.equal(observed.location.href.startsWith("mailto:"), status !== 200 && (status !== 429 || fallbackOn429));
+      }
       for (const sink of ["umami", "gtag"]) {
         const submits = successfulSubmissions(observed, sink);
         assert.equal(submits.length, status === 200 ? 1 : 0, sink);
@@ -129,6 +138,37 @@ for (const { path, name, eventForm, delivery, helpers, fallbackOn429 } of forms)
     });
   }
 }
+
+
+test("programmi huvi on vabatahtlik teavitustellimus ja eeldab vastuvõtja kinnitust", async () => {
+  const path = "pages/kataloog/[slug].astro";
+  const page = readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
+  const form = page.match(/<form[^>]*data-interest-form[^>]*>([\s\S]*?)<\/form>/)?.[1];
+  assert.match(form, /Ettevõtluskeskus OÜ[\s\S]*uutest mikrokvalifikatsioonidest/);
+  assert.match(form, /valdkonna „\{entry.field\}“/);
+  assert.match(form, /href="\/privaatsus\/"/);
+  assert.match(form, /Telli teavitused/);
+  assert.doesNotMatch(form, /kui avaneb uus vastuvõtt/);
+  const observed = browser([]);
+  observed.context.fetch = async () => ({ ok: true, json: async () => ({ ok: false }) });
+  runInContext(formScript(path, "form", ["track"]), observed.context);
+  await observed.context.submit({ preventDefault() {} });
+  assert.match(observed.context.msg.textContent, /ei õnnestunud kontrollida/);
+  assert.equal(successfulSubmissions(observed, "umami").length, 0);
+});
+
+test("catalogue enquiries go by email and the optional audience has no default", () => {
+  const page = readFileSync(new URL("../src/pages/en/index.astro", import.meta.url), "utf8");
+  const section = page.match(/<section id="notify"[\s\S]*?<\/section>/)?.[0];
+  assert.match(section, /Email us directly/);
+  assert.match(section, /data-track-label="en_notify_question"/);
+  assert.match(section, /<option value="">Prefer not to say<\/option>/);
+  assert.match(section, /type="checkbox" name="consent" required/);
+  assert.match(section, /confirmation/);
+  assert.doesNotMatch(section, /<textarea|name="message"/);
+  assert.match(page, /sent = response\.ok && \(await response\.json\(\)\)\?\.ok === true/);
+  assert.doesNotMatch(page, /window\.location\.href\s*=/);
+});
 
 const accountScript = formScript("pages/konto/index.astro", "authForm", ["track", "postSubscribe"]);
 for (const { responses, hasPackage, confirmed, legacyDelivery } of [
