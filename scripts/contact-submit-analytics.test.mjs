@@ -167,3 +167,31 @@ for (const { responses, hasPackage, confirmed, legacyDelivery } of [
     assert.equal(legacy[0].params.delivery, legacyDelivery);
   });
 }
+
+test("A new document cannot inherit the plural catalog campaign or its CTA", () => {
+  const { context, location, umami } = browser([]);
+  const storage = context.sessionStorage;
+  storage.set("digiteekaart:attribution", JSON.stringify({
+    utm_source: "mikrokvalifikatsioonid.ee", utm_medium: "domain_redirect", utm_campaign: "plural_catalog"
+  }));
+  storage.set("digiteekaart:last_cta", JSON.stringify({ cta_label: "old" }));
+  let access = 0;
+  storage.getItem = (key) => { access++; return storage.get(key); };
+  storage.setItem = (key, value) => { access++; storage.set(key, value); };
+  for (const [search, source, campaign] of [
+    ["?utm_source=mikrokvalifikatsioonid.ee&utm_medium=domain_redirect&utm_campaign=plural_catalog", "mikrokvalifikatsioonid.ee", "plural_catalog"],
+    ["?utm_source=google", "google", ""],
+    ["?utm_source=google&utm_source=duplicate", "", ""],
+    ["", "", ""]
+  ]) {
+    location.search = search;
+    runInContext(tracker, context);
+    context.window.digiteekaartTrack("cta_click", { cta_label: "topic_kesmaksab" });
+    const { params } = umami.at(-1);
+    assert.equal(params.utm_source, source);
+    assert.equal(params.utm_campaign, campaign);
+    assert.equal(params.utm_medium, campaign ? "domain_redirect" : "");
+    assert.equal(params.last_cta_label, "");
+  }
+  assert.equal(access, 0);
+});

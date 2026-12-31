@@ -125,8 +125,8 @@ const brand = "mikrokvalifikatsioon";
 
 <script is:inline define:vars={{ brand }}>
   (() => {
-    const attributionKey = "digiteekaart:attribution";
-    const lastCtaKey = "digiteekaart:last_cta";
+    // Hoia saabumise ja viimase kliki andmeid ainult praegusel lehel.
+    let lastCta = {};
     const campaignKeys = [
       "utm_source",
       "utm_medium",
@@ -141,22 +141,6 @@ const brand = "mikrokvalifikatsioon";
       "li_fat_id"
     ];
 
-    const safeJsonRead = (key) => {
-      try {
-        return JSON.parse(sessionStorage.getItem(key) || "{}") || {};
-      } catch {
-        return {};
-      }
-    };
-
-    const safeJsonWrite = (key, value) => {
-      try {
-        sessionStorage.setItem(key, JSON.stringify(value));
-      } catch {
-        // If storage is unavailable, events still work without attribution context.
-      }
-    };
-
     const referrerHost = (referrer) => {
       if (!referrer) return "";
       try {
@@ -168,25 +152,23 @@ const brand = "mikrokvalifikatsioon";
 
     const captureAttribution = () => {
       const params = new URLSearchParams(window.location.search);
-      const current = safeJsonRead(attributionKey);
+      const current = {};
       const now = new Date().toISOString();
 
-      if (!current.landingPage) {
-        current.landingPage = window.location.href;
-        current.landingPath = `${window.location.pathname}${window.location.search}`;
-        current.firstReferrer = document.referrer || "";
-        current.referrerHost = referrerHost(document.referrer);
-        current.firstSeenAt = now;
-      }
-
+      current.landingPage = window.location.href;
+      current.landingPath = window.location.pathname;
+      current.firstReferrer = document.referrer || "";
+      current.referrerHost = referrerHost(document.referrer);
+      current.firstSeenAt = now;
       current.currentPage = window.location.href;
       current.currentPath = `${window.location.pathname}${window.location.search}`;
       current.lastSeenAt = now;
 
       let hasCampaignValue = false;
       campaignKeys.forEach((key) => {
-        const value = params.get(key);
-        if (!value) return;
+        const values = params.getAll(key);
+        if (values.length !== 1 || !values[0]) return;
+        const value = values[0];
         hasCampaignValue = true;
         current[key] = value;
       });
@@ -195,12 +177,12 @@ const brand = "mikrokvalifikatsioon";
         current.campaignCapturedAt = now;
       }
 
-      safeJsonWrite(attributionKey, current);
       return current;
     };
 
-    const getAttribution = () => captureAttribution();
-    const getLastCta = () => safeJsonRead(lastCtaKey);
+    const landing = captureAttribution();
+    const getAttribution = () => ({ ...landing });
+    const getLastCta = () => ({ ...lastCta });
     const compactAttribution = () => {
       const attribution = getAttribution();
       const lastCta = getLastCta();
@@ -217,8 +199,6 @@ const brand = "mikrokvalifikatsioon";
         last_cta_event: lastCta.event_name || ""
       };
     };
-
-    captureAttribution();
 
     const track = (eventName, params = {}) => {
       const detail = {
@@ -307,7 +287,7 @@ const brand = "mikrokvalifikatsioon";
         cta_path: target instanceof HTMLAnchorElement ? `${target.pathname}${target.search}${target.hash}` : "",
         clicked_at: new Date().toISOString()
       };
-      safeJsonWrite(lastCtaKey, cta);
+      lastCta = cta;
       track(eventName, {
         cta_label: cta.cta_label,
         cta_href: cta.cta_href,
