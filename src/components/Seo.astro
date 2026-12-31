@@ -1,6 +1,8 @@
 ---
 import Analytics from "./Analytics.astro";
-import { ogPages } from "../data/ogPages";
+import { ogKeyForPath, ogPages } from "../data/ogPages";
+import { diagramById } from "../data/diagrams";
+import { koolitajaDiagramById } from "../data/diagrams-koolitaja";
 
 // Üks koht kogu <head> SEO/GEO märgenditele, et lehed püsiks järjepidevad.
 // Lõpetab <Analytics />-iga (nõusolek + jälgimine + küpsiseriba).
@@ -13,6 +15,7 @@ interface Props {
   ogDescription?: string;
   ogType?: "website" | "article";
   ogImage?: string;
+  ogImageAlt?: string;
   /** nt "noindex,follow" utiliidilehtedele; vaikimisi indekseeritav */
   robots?: string;
   /** schema.org JSON-LD graaf (objekt või massiiv) */
@@ -32,6 +35,7 @@ const {
   ogDescription,
   ogType = "website",
   ogImage,
+  ogImageAlt,
   robots,
   jsonLd,
   locale = "et_EE",
@@ -41,16 +45,20 @@ const abs = (p: string) => new URL(p, SITE).href;
 const xDefault = langAlternates?.find((a) => a.lang === "et")?.path ?? canonicalPath;
 
 const canonical = new URL(canonicalPath, SITE).href;
-// Per-lehe OG: tuletame võtme canonical-tee viimasest segmendist (sama loogika
-// kui og/[route].ts pages-võtmed, mõlemad loevad neid ühisest src/data/ogPages.ts
-// registrist). Leht võib ogImage'i ka käsitsi üle kirjutada.
-const ogKey = canonicalPath.replace(/^\/+|\/+$/g, "").split("/").pop() || "home";
-// Kaart genereeritakse AINULT registreeritud võtmetele — vt ogPages.ts. Kui
-// leht ei ole registris (nt uus lehetüüp, mida keegi unustas lisada), langeme
-// turvaliselt tagasi saidi vaikekaardile, selle asemel et viidata 404-le.
-const hasOgCard = ogKey in ogPages;
-const resolvedOgImage = ogImage ?? (hasOgCard ? `/og/${ogKey}.png` : "/og-default.png");
-const image = new URL(resolvedOgImage, SITE).href;
+// Jagamiskaardil kirjeldame sama teksti, mida pildigeneraator joonistab.
+// Joonisel on oma kirjeldus kas lehelt või jooniste registrist.
+const ogKey = ogKeyForPath(canonicalPath);
+const card = Object.hasOwn(ogPages, ogKey) ? ogPages[ogKey] : undefined;
+const image = abs(ogImage ?? (card ? `/og/${ogKey}.png` : "/og-default.png"));
+const diagramId = ogImage?.match(/^\/diagrams\/(.+)\.og\.png$/)?.[1];
+const diagram = diagramId ? diagramById.get(diagramId) ?? koolitajaDiagramById.get(diagramId) : undefined;
+const cardAlt = card
+  ? `${card.title}${/[.!?]$/.test(card.title) ? "" : "."} ${card.description}`
+  : "Mikrokvalifikatsioon. Investeeri endasse.";
+const diagramAlt = diagram && diagram.alt.length > 400
+  ? `${diagram.headline}. ${diagram.caption}`
+  : diagram?.alt;
+const imageAlt = ogImageAlt ?? (ogImage ? diagramAlt ?? title : cardAlt);
 const ogT = ogTitle ?? title;
 const ogD = ogDescription ?? description;
 ---
@@ -78,12 +86,18 @@ const ogD = ogDescription ?? description;
 <meta property="og:type" content={ogType} />
 <meta property="og:url" content={canonical} />
 <meta property="og:image" content={image} />
+<meta property="og:image:secure_url" content={image} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={imageAlt} />
 <meta property="og:site_name" content="Mikrokvalifikatsioon.ee" />
 <meta property="og:locale" content={locale} />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={ogT} />
 <meta name="twitter:description" content={ogD} />
 <meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={imageAlt} />
 
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" type="image/png" href="/icon.png" />
