@@ -34,10 +34,9 @@ const ectsRangeText =
 const priceRangeText =
   minPrice != null && maxPrice != null ? (minPrice === maxPrice ? `${minPrice} €` : `${minPrice}–${maxPrice} €`) : null;
 
-// Tasemejaotus selle oskuse/teema all: ülikooli mikrokraad vs koolitusettevõtte
-// mikrokvalifikatsioon — päris andmetest, sama mõistepiir kui valdkonnalehel.
-const degreeCount = entries.filter((e) => e.providerType === "ülikool").length;
-const qualCount = entries.length - degreeCount;
+// Pakkuja tüüp üksi ei määra lõpetamisel saadavat tunnistust.
+const universityCount = entries.filter((e) => e.providerType === "ülikool").length;
+const otherSchoolCount = entries.length - universityCount;
 
 // Valdkonnad, mida see teema katab → lingid valdkonnalehtedele.
 const topicFields = fieldsWithSlug.filter((f) => entries.some((e) => e.field === f.field));
@@ -69,17 +68,18 @@ const introText = [
   priceSummary,
 ].filter(Boolean).join(" ");
 
-const faq = [
-  { q: `Kust leiab ${labelLower} mikrokraadi?`,
-    a: `${providersInTopic.length === 1 ? "Õppe pakkuja on" : "Õppe pakkujad on"} ${providersInTopic.join(", ")}. Ava programmi leht ja kontrolli vastuvõtu tingimusi kooli lehelt.` },
-  { q: `Kui palju maksab ${labelLower} mikrokraad?`,
-    a: [priceSummary, freeCount ? `Mõnele sihtrühmale on õpe tasuta ${freeCount} programmi puhul.` : "", "Täpne hind ja tingimused kontrolli kooli lehelt."].filter(Boolean).join(" ") },
-  ...(degreeCount > 0 && qualCount > 0
-    ? [{ q: `${topic.label}: mikrokraad või mikrokvalifikatsioon?`,
-        a: `Sellel teemal on ${degreeCount} ülikooli mikrokraadi (annavad EAP-sid, sageli tasemeõppes arvestatavad) ja ${qualCount} koolitusettevõtte või rakenduskõrgkooli mikrokvalifikatsiooni (kiirem praktiline oskus). Vali eesmärgi järgi.` }]
+const faq: { q: string; a: string; guide?: string }[] = [
+  { q: "Millised koolid sel teemal õpet pakuvad?",
+    a: `Neid programme ${providersInTopic.length === 1 ? "pakub" : "pakuvad"} ${new Intl.ListFormat("et").format(providersInTopic)}. Ava sind huvitav programm ja kontrolli vastuvõtutingimusi kooli lehel.` },
+  { q: "Kui palju õpe maksab?",
+    a: [priceSummary, freeCount ? `Tasuta õppe märge on ${freeCount} programmi juures.` : "", "Küsi koolilt täpset hinda ja maksetingimusi."].filter(Boolean).join(" ") },
+  ...(universityCount > 0 && otherSchoolCount > 0
+    ? [{ q: "Kuidas on mikrokraad ja mikrokvalifikatsioon seotud?",
+        a: "Mikrokraad on üks mikrokvalifikatsiooni liik. Küsi koolilt, millise tunnistuse saad ja kas õpitut saab hiljem tasemeõppes arvestada." }]
     : []),
-  { q: `Kes maksab ${labelLower} õppe eest?`,
-    a: `Sageli ei maksa õppija kõike ise: tööandja koolituseelarve, õppekava enda rahastus või õppija ise. Vaata lähemalt lehelt „Kes maksab?".` }
+  { q: "Kuidas küsida tööandjalt õpinguteks toetust?",
+    a: "Ütle tööandjale, kui palju õpe maksab, kui kaua see kestab ja millist tööd oskad pärast paremini teha. Küsi, kas ta saab katta kogu õppetasu või osa sellest. Vaata näidet ja võrdle rahastusvõimalusi.",
+    guide: "Kes maksab?" }
 ];
 
 const schema = {
@@ -114,7 +114,11 @@ const schema = {
     },
     {
       "@type": "FAQPage",
-      mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } }))
+      mainEntity: faq.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: [f.a, f.guide].filter(Boolean).join(" ") }
+      }))
     }
   ]
 };
@@ -155,22 +159,20 @@ const schema = {
         </div>
       </section>
 
-      {degreeCount > 0 && qualCount > 0 && (
+      {universityCount > 0 && otherSchoolCount > 0 && (
         <section class="ice">
           <div class="section-inner narrow">
             <div class="section-head compact-head">
-              <span class="kicker">Tasemejaotus</span>
-              <h2>{degreeCount} mikrokraadi ja {qualCount} mikrokvalifikatsiooni</h2>
+              <span class="kicker">Õppe pakkujad</span>
+              <h2>Võrdle programme kooli järgi</h2>
               <p>
-                „Mikrokraad" on ülikooli lühiõpe, mis annab EAP-sid (sageli tasemeõppes arvestatavad);
-                „mikrokvalifikatsioon" on koolitusettevõtte või rakenduskõrgkooli lühiõpe kiireks praktiliseks oskuseks.
-                Teemal „{labelLower}" jagunevad programmid nii:
+                Mikrokraad on üks mikrokvalifikatsiooni liik. Võrdle õpiväljundeid ja kontrolli kooli lehelt, millise tunnistuse saad.
               </p>
             </div>
             <div class="level-grid">
               <div class="level-card">
-                <p class="level-num">{degreeCount}</p>
-                <p class="level-lbl">ülikooli mikrokraadi</p>
+                <p class="level-num">{universityCount}</p>
+                <p class="level-lbl">{universityCount === 1 ? "programm" : "programmi"} ülikoolides</p>
                 <p class="level-links">
                   <a href="/mikrokraadi-valimine/" data-track-event="cta_click" data-track-label="topic_to_degree_valimine">Kuidas mikrokraadi valida →</a>
                   <a href="/mikrokraadide-vordlus/" data-track-event="cta_click" data-track-label="topic_to_degree_vordlus">Mikrokraadide võrdlus →</a>
@@ -178,8 +180,8 @@ const schema = {
                 </p>
               </div>
               <div class="level-card">
-                <p class="level-num">{qualCount}</p>
-                <p class="level-lbl">mikrokvalifikatsiooni</p>
+                <p class="level-num">{otherSchoolCount}</p>
+                <p class="level-lbl">{otherSchoolCount === 1 ? "programm" : "programmi"} teistes koolides</p>
                 <p class="level-links">
                   <a href="/mikrokvalifikatsiooni-valimine/" data-track-event="cta_click" data-track-label="topic_to_qual_valimine">Kuidas mikrokvalifikatsiooni valida →</a>
                   <a href="/mikrokvalifikatsioonide-vordlus/" data-track-event="cta_click" data-track-label="topic_to_qual_vordlus">Mikrokvalifikatsioonide võrdlus →</a>
@@ -240,7 +242,12 @@ const schema = {
             {faq.map((f) => (
               <details>
                 <summary>{f.q}</summary>
-                <p>{f.a}</p>
+                <p>
+                  {f.a}{" "}
+                  {f.guide && (
+                    <a href="/kes-maksab/#tooandja" data-track-event="cta_click" data-track-label="topic_kesmaksab">{f.guide}</a>
+                  )}
+                </p>
               </details>
             ))}
           </div>
@@ -337,6 +344,7 @@ const schema = {
       .faq summary::before { content: "+ "; color: var(--teal); font-weight: 800; }
       .faq details[open] summary::before { content: "– "; }
       .faq details p { margin: 0 0 14px; color: #5f6569; }
+      .faq details a { text-decoration: underline; text-underline-offset: 0.18em; }
       .block-title { margin: 0 0 16px; }
       .prog-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
       .prog-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
