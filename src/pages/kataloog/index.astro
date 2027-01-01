@@ -129,6 +129,9 @@ const schema = {
           </div>
           <p class="field-help" data-catalog-count>{catalog.length} võrreldavat programmi</p>
 
+          <p class="field-help" data-empty-skill hidden>
+            Kas otsid muud oskust? <a href="#kusi-oskust" data-track-event="cta_click" data-track-label="catalog_empty_demand">Küsi uut oskust</a>
+          </p>
           <nav class="field-links" aria-label="Sirvi valdkonniti">
             <span>Võrdle kataloogi valdkonniti:</span>
             {fieldsWithSlug.map((f) => (
@@ -199,18 +202,17 @@ const schema = {
         </div>
       </section>
 
-      <section class="white" data-tool-section="kusi-oskust">
+      <section class="white" id="kusi-oskust" tabindex="-1" aria-labelledby="demandTitle" data-tool-section="kusi-oskust">
         <div class="section-inner narrow">
           <div class="section-head compact-head">
-            <span class="kicker">Nõudlus</span>
-            <h2>Ei leidnud sobivat? Ütle, mida otsid.</h2>
-            <p>Kui sulle vajalikku mikrokvalifikatsiooni veel pole, anna teada. Kogume nõudlust ja teavitame sind, kui selline lisandub.</p>
+            <h2 id="demandTitle">Mida soovid õppida?</h2>
+            <p>Saada küsimus e-kirjaga või telli teavitused uutest õppevõimalustest.</p>
           </div>
-          <form class="lead-form" data-demand-form data-site-lead-form data-source-site="mikrokvalifikatsioon.ee">
+          <form method="post" class="lead-form" data-demand-form data-site-lead-form data-source-site="mikrokvalifikatsioon.ee">
             <div class="form-grid">
               <div class="field full">
-                <label for="demandSkill">Mis oskust või teemat otsid? *</label>
-                <input id="demandSkill" name="skill" required placeholder="Näiteks: küberturbe alused, AI-tööriistad turunduses, projektijuhtimine" />
+                <label for="demandSkill">Oskus või teema *</label>
+                <input id="demandSkill" name="skill" required placeholder="Näiteks küberturbe alused" />
               </div>
               <div class="field">
                 <label for="demandField">Valdkond</label>
@@ -219,13 +221,24 @@ const schema = {
                   {fields.map((field) => <option value={field}>{field}</option>)}
                 </select>
               </div>
-              <div class="field">
-                <label for="demandEmail">E-mail (et teavitada)</label>
-                <input id="demandEmail" name="email" type="email" autocomplete="email" placeholder="sinu@email.ee" />
+              <fieldset class="field full demand-choice">
+                <legend>Kuidas soovid jätkata?</legend>
+                <label class="checkbox"><input type="radio" name="actionChoice" value="mail" checked /> Saadan oma küsimuse e-kirjaga</label>
+                <label class="checkbox"><input type="radio" name="actionChoice" value="notify" id="demandNotify" /> Tellin teavitused uutest mikrokvalifikatsioonidest</label>
+              </fieldset>
+              <div class="field full" data-demand-address hidden>
+                <label for="demandEmail">E-post teavitusteks *</label>
+                <input id="demandEmail" name="email" type="email" autocomplete="email" aria-describedby="demandHelp" placeholder="sinu@email.ee" disabled required />
+                <p class="form-note" id="demandHelp">
+                  Ettevõtluskeskus OÜ saadab teavitusi uutest mikrokvalifikatsioonidest. Kinnita tellimus e-kirjas.
+                  <a href="/privaatsus/" target="_blank" rel="noopener noreferrer">Kuidas kasutame andmeid? (Avaneb uuel vahelehel.)</a>
+                </p>
               </div>
             </div>
-            <button class="btn btn-primary" type="submit">Saada soov</button>
-            <p class="form-note" data-demand-note>Soovi saab saata ka ilma e-mailita. Kui automaatne saatmine ei tööta, avaneb e-kirja varuvariant.</p>
+            <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+            <button class="btn btn-primary" type="submit" disabled>Koosta e-kiri</button>
+            <p class="form-note" data-demand-note role="status"></p>
+            <p class="form-note" data-demand-contact hidden>Soovi korral kirjuta otse <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
           </form>
         </div>
       </section>
@@ -254,6 +267,15 @@ const schema = {
     </div>
 
     <style is:global>
+      /* Väikesel ekraanil ei tohi pikk programmi nimi venitada ka fikseeritud küpsisevalikut. */
+      #kusi-oskust { scroll-margin-top: 5rem; overflow-wrap: anywhere; }
+      #kusi-oskust .field { min-width: 0; }
+      .demand-choice { border: 0; min-inline-size: 0; margin: 0; padding: 0; }
+      .demand-choice legend { font-weight: 700; }
+      .demand-choice .checkbox { margin-top: 6px; cursor: pointer; }
+      .demand-choice input { flex: 0 0 18px; }
+      #kusi-oskust [hidden] { display: none; }
+      .report-hero h1, [data-catalog-list] { overflow-wrap: anywhere; }
       /* .measure-card on display:grid, mis kirjutab UA [hidden]{display:none} üle —
          ilma selleta uuendab filter ainult loendurit, aga kaardid jäävad nähtavale. */
       .measure-card[hidden] { display: none; }
@@ -310,12 +332,12 @@ const schema = {
       const count = document.querySelector("[data-catalog-count]");
       const entries = [...document.querySelectorAll<HTMLElement>("[data-catalog-entry]")];
 
+      import { outcomeSkillTag } from "../../lib/outcome-ref";
+      const emptySkill = document.querySelector<HTMLElement>("[data-empty-skill]");
       let lastVisible = entries.length;
       let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-      // Otsing salvestatakse alles kui kirjutamine vaibub (väldib müra iga klahvi pealt)
-      // ja GA4-natiivse `view_search_results` + `search_term`-ina → näha GA4 "Otsingusõnad"
-      // tavaaruandes ilma lisaseadistuseta.
+      // Loendame otsingutulemusi oskusrühma järgi. Vabateksti ei saada.
       const trackSearch = (): void => {
         const term = (search?.value || "").trim();
         const field = fieldSelect?.value || "";
@@ -323,7 +345,7 @@ const schema = {
         const language = languageSelect?.value || "";
         const T = (window as any).digiteekaartTrack;
         if (term.length >= 2) {
-          T?.("view_search_results", { search_term: term.toLowerCase().slice(0, 80), results: lastVisible, source: "kataloog" });
+          T?.("view_search_results", { search_term: outcomeSkillTag(term), skill_group: outcomeSkillTag(term), results: lastVisible, source: "kataloog" });
         }
         T?.("tool_completed", {
           tool_name: "kataloogifilter",
@@ -349,6 +371,7 @@ const schema = {
           entry.hidden = !show;
           if (show) visible += 1;
         }
+        if (emptySkill) emptySkill.hidden = visible !== 0;
         lastVisible = visible;
         if (count) count.textContent = `${visible} võrreldavat programmi`;
         clearTimeout(searchTimer);
@@ -404,46 +427,95 @@ const schema = {
       document.querySelector("[data-compare-clear]")?.addEventListener("click", () => { writePicks([]); syncCompareUi(); });
       syncCompareUi();
 
-      // Nõudlus: "küsi uut oskust" — fikseerib rahuldamata nõudluse (mida järgmisena ehitada).
-      const demandForm = document.querySelector("[data-demand-form]") as HTMLFormElement | null;
-      const demandNote = document.querySelector("[data-demand-note]");
-      const demandTrack = (n: string, p: Record<string, unknown>) => (window as any).digiteekaartTrack?.(n, p);
-      demandForm?.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (!demandForm.reportValidity()) return;
-        const payload = Object.fromEntries(new FormData(demandForm).entries());
-        demandTrack("lead_form_submit_attempt", { form_name: "kysi_oskust", source_site: "mikrokvalifikatsioon.ee" });
-        demandTrack("demand_request", { skill: String(payload.skill || "").slice(0, 100), field: String(payload.field || "kõik"), has_email: payload.email ? "jah" : "ei" });
-        // AMOS ratifitseeritud sissevool — ainult kui e-mail on antud (soovi saab saata ka ilma).
-        let sent = false;
-        let rateLimited = false;
-        const demandEmail = String(payload.email || "").trim();
-        if (demandEmail) {
+      const demandForm = document.querySelector<HTMLFormElement>("[data-demand-form]");
+      const demandNote = document.querySelector<HTMLElement>("[data-demand-note]");
+      const helpLink = document.querySelector<HTMLElement>("[data-demand-contact]");
+      const submit = demandForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const email = demandForm?.querySelector<HTMLInputElement>("#demandEmail");
+      const skill = demandForm?.querySelector<HTMLInputElement>("#demandSkill");
+      const notify = demandForm?.querySelector<HTMLInputElement>("#demandNotify");
+      const addressField = demandForm?.querySelector<HTMLElement>("[data-demand-address]");
+      if (demandForm && demandNote && helpLink && submit && skill && email && notify && addressField) {
+        const track = (event: string, attributes: Record<string, unknown>) => {
+          try { (window as any).digiteekaartTrack?.(event, attributes); } catch { /* Optional. */ }
+        };
+        let pending = false;
+        let version = 0;
+        const showAction = () => {
+          addressField.hidden = email.disabled = !notify.checked;
+          submit.textContent = pending ? "Saadan…" : notify.checked ? "Telli teavitused" : "Koosta e-kiri";
+        };
+        const edited = () => {
+          version++;
+          demandNote.textContent = "";
+          helpLink.hidden = true;
+          showAction();
+        };
+        demandForm.addEventListener("input", edited);
+        demandForm.addEventListener("change", edited);
+        window.addEventListener("pageshow", showAction);
+        demandForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (pending || !demandForm.reportValidity()) return;
+          const topic = skill.value.trim();
+          const address = notify.checked ? email.value.trim() : "";
+          const field = String(new FormData(demandForm).get("field") || "");
+          const revision = version;
+          if (!topic) {
+            skill.focus();
+            demandNote.textContent = "Kirjuta oskuse või teema nimi.";
+            return;
+          }
+          if (address && topic.length > 64) {
+            demandNote.textContent = "Teavituse jaoks lühenda oskuse nimi 64 märgini. Pikema soovi saad saata e-kirjaga, kui valid esimese võimaluse.";
+            return;
+          }
+          const name = { form_name: "kysi_oskust", source_site: "mikrokvalifikatsioon.ee" };
+          track("demand_request", { skill: outcomeSkillTag(topic), field: field || "kõik", has_email: address ? "jah" : "ei" });
+          if (!address) {
+            const body = "Soovitud oskus: " + topic + "\nValdkond: " + (field || "-");
+            demandNote.textContent = "Vaata kiri oma postiprogrammis üle ja saada ise teele.";
+            helpLink.hidden = false;
+            window.location.href = "mailto:info@mikrokvalifikatsioon.ee?subject=" + encodeURIComponent("Soov õppida uut oskust") + "&body=" + encodeURIComponent(body);
+            return;
+          }
+          track("lead_form_submit_attempt", name);
+          pending = submit.disabled = true;
+          demandNote.textContent = "";
+          helpLink.hidden = true;
+          showAction();
+          let sent = false;
+          let limited = false;
           try {
-            const r = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "topic_subscribe", topic: "mikrokvalifikatsioon", email: demandEmail, field: String(payload.skill || payload.field || "").slice(0, 64), source_site: "mikrokvalifikatsioon_ee" }) });
-            sent = r.ok;
-            rateLimited = r.status === 429;
-          } catch { sent = false; }
-        }
-        // A 429 is the rate limiter working as designed, not a failure - do
-        // not fall through to the mailto fallback for it.
-        if (!sent && !rateLimited) {
-          const body = encodeURIComponent("Soovitud oskus: " + (payload.skill || "") + "\nValdkond: " + (payload.field || "-") + "\nE-mail: " + (payload.email || "-"));
-          window.location.href = `mailto:info@mikrokvalifikatsioon.ee?subject=${encodeURIComponent("Küsi uut mikrokvalifikatsiooni")}&body=${body}`;
-        }
-        // Only a confirmed webhook success counts as a submit. No email given
-        // (allowed - the request can be sent without one) or a failed webhook
-        // both fall back to mailto, and mailto is never a confirmed send.
-        if (sent) {
-          demandTrack("lead_form_submit", { form_name: "kysi_oskust", source_site: "mikrokvalifikatsioon.ee", delivery: "amos" });
-        }
-        if (demandNote) demandNote.textContent = sent
-          ? "Aitäh! Lisasime su soovi nõudluse-nimekirja. Kui selline programm lisandub, anname teada."
-          : rateLimited
-            ? "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti."
-            : "Avasime e-kirja varuvariandi – vajuta saatmiseks Saada.";
-        demandForm.reset();
-      });
+            const response = await fetch("/api/subscribe", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind: "topic_subscribe", topic: "mikrokvalifikatsioon", email: address, field: topic, source_site: "mikrokvalifikatsioon_ee" })
+            });
+            limited = response.status === 429;
+            sent = response.ok && (await response.json()).ok === true;
+          } catch { /* An unreadable reply cannot confirm delivery. */ }
+          pending = submit.disabled = false;
+          if (sent) track("lead_form_submit", { ...name, delivery: "amos" });
+          const changed = revision !== version || !notify.checked || skill.value.trim() !== topic || email.value.trim() !== address;
+          if (sent && !changed) demandForm.reset();
+          showAction();
+          if (changed) {
+            demandNote.textContent = sent
+              ? "Eelmine tellimus on vastu võetud. Kinnita see e-kirjas. Hilisemaid muudatusi pole saadetud."
+              : "Eelmise tellimuse kohta kinnitust ei saabunud. Hilisemaid muudatusi pole saadetud.";
+          } else if (sent) {
+            demandNote.textContent = "Kontrolli oma e-posti ja kinnita teavituste tellimus kirjas oleva lingiga.";
+          } else if (limited) {
+            demandNote.textContent = "Korraga tuli liiga palju päringuid. Proovi mõne minuti pärast uuesti.";
+          } else {
+            demandNote.textContent = "Tellimuse vastuvõtmist ei õnnestunud kontrollida. Kui kinnituskirja ei tule, proovi hiljem uuesti.";
+            helpLink.hidden = false;
+          }
+        });
+        demandForm.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+        demandForm.querySelector("[data-form-help]")?.remove();
+        showAction();
+      }
     </script>
   </body>
 </html>

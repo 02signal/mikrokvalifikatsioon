@@ -346,7 +346,7 @@ const schema = {
             </div>
           </div>
 
-          <form class="lead-form" data-suunatest-form data-site-lead-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} data-source-site="mikrokvalifikatsioon.ee">
+          <form method="post" class="lead-form" data-suunatest-form data-site-lead-form data-webhook-url={import.meta.env.PUBLIC_SITE_LEAD_WEBHOOK_URL || ""} data-source-site="mikrokvalifikatsioon.ee">
             <div data-tool-section="suunatest">
               <div class="form-step">
                 <span>1</span>
@@ -460,7 +460,8 @@ const schema = {
                 <span>Soovin teada saada, kui Eestis lisandub uusi mikrokvalifikatsioone ja avaneb uusi vastuvõtte.</span>
               </label>
               <input type="hidden" name="suunatestSummary" data-suunatest-summary-field />
-              <button class="btn btn-primary" type="submit">Saada valik ja küsi nõu</button>
+              <p data-form-help>Kui vorm ei käivitu, kirjuta <a href="mailto:info@mikrokvalifikatsioon.ee">info@mikrokvalifikatsioon.ee</a>.</p>
+              <button class="btn btn-primary" type="submit" disabled>Saada valik ja küsi nõu</button>
               <p class="form-note" data-suunatest-note>Vastame üldjuhul ühe tööpäeva jooksul. Kui süsteem ei saada, avaneb e-kirja varuvariant.</p>
             </div>
           </form>
@@ -688,6 +689,8 @@ const schema = {
             ? "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti."
             : "Avasime e-kirja varuvariandi – vajuta saatmiseks Saada.";
       });
+      form?.querySelector('button[type="submit"]')?.removeAttribute("disabled");
+      form?.querySelector("[data-form-help]")?.remove();
     </script>
   </body>
 </html>
