@@ -17,6 +17,8 @@ import { comparisons } from "./comparisons";
 import { questions } from "./questions";
 import { REGIONS } from "./regions";
 import { OCCUPATION_GROUPS } from "./occupations";
+import { VALIK_FIELDS } from "../lib/valik-fields";
+import { matchProgrammes } from "../lib/suunatest-match";
 
 export interface OgPageEntry {
   title: string;
@@ -26,6 +28,10 @@ export interface OgPageEntry {
 
 // Sisulehed: võti = canonical-tee viimane segment (Seo.astro tuletab sama võtme).
 const contentPages: Record<string, OgPageEntry> = {
+  valik: {
+    title: "Vali õppevaldkond",
+    description: "Võrdle mikrokvalifikatsioone EHIS-i õppekavarühmade järgi."
+  },
   home: {
     title: "Eesti mikrokvalifikatsioonide ja mikrokraadide kataloog",
     description: "Leia sobiv mikrokvalifikatsioon – ja uuri, kes selle kinni võiks maksta."
@@ -228,8 +234,8 @@ const tag = <T extends Record<string, OgPageEntry>>(map: T, kind: string): Recor
 
 // ÜKS TÕE ALLIKAS: og/[route].ts genereerib kaardi iga siin oleva võtme jaoks;
 // Seo.astro kasutab `/og/<key>.png` AINULT kui võti on selles registris, muidu
-// langeb tagasi /og-default.png peale (vt Seo.astro `hasOgCard`).
-export const ogPages: Record<string, OgPageEntry> = {
+// langeb tagasi /og-default.png peale.
+const basePages: Record<string, OgPageEntry> = {
   ...tag(contentPages, "content"),
   ...tag(programmePages, "programme"),
   ...tag(topicPages, "topic"),
@@ -241,3 +247,37 @@ export const ogPages: Record<string, OgPageEntry> = {
   ...tag(regionPages, "region"),
   ...tag(occupationPages, "occupation")
 };
+
+// /valik/ kasutab EHIS-i õppekavarühma, /valdkond/ kataloogi valdkonda.
+// Sama nimega rühmades võivad olla erinevad programmid ja arvud.
+const choicePages = Object.fromEntries(
+  VALIK_FIELDS.map(({ field, slug }) => {
+    const n = matchProgrammes(catalog, { field, format: "", budget: "" }, catalog.length).matches.length;
+    const label = field.charAt(0).toUpperCase() + field.slice(1);
+    return [`valik-${slug}`, {
+      title: slug === "muu" ? "Muud õppevaldkonnad" : `${label} – mikrokvalifikatsioonid`,
+      description: `${n} programmi · maht, hind, õppevorm`
+    }];
+  })
+);
+
+// Kui sama võtit kasutab ka karjäär või valdkond, saab teema oma kaardi.
+// Kõik senised pildiaadressid jäävad alles.
+const scopedTopics = Object.fromEntries(
+  Object.entries(topicPages)
+    .filter(([slug]) => basePages[slug]?.kind !== "topic")
+    .map(([slug, page]) => [`teema-${slug}`, page])
+);
+
+export const ogPages: Record<string, OgPageEntry> = {
+  ...basePages,
+  ...tag(choicePages, "field"),
+  ...tag(scopedTopics, "topic")
+};
+
+export function ogKeyForPath(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  const scoped = parts.join("-");
+  if ((parts[0] === "valik" || parts[0] === "teema") && Object.hasOwn(ogPages, scoped)) return scoped;
+  return parts.at(-1) ?? "home";
+}

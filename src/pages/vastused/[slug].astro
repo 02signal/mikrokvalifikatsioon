@@ -135,6 +135,7 @@ const showEapDistribution = q.slug === "mitu-eap-d-on-mikrokraadil";
       ogType="article"
       ogTitle={q.question}
       ogDescription={metaDescription}
+      ogImageAlt={q.figure?.alt}
       ogImage={q.figure ? q.figure.src.replace(/\.svg$/, ".og.png") : undefined}
       jsonLd={schema}
     />
