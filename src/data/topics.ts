@@ -1,5 +1,6 @@
-import { catalog } from "./catalog";
-import { cleanOutcomeTexts } from "./outcomes";
+import { catalog } from "./catalog/index.ts";
+import { cleanOutcomeTexts, languageLabel, languageSort } from "./outcomes.ts";
+import { securityTerms } from "./skillSynonyms.ts";
 
 // Programmaatilised teema-/oskusemaandumislehed (pSEO).
 // Kureeritud mõistekaart: iga teema seob otsingusõna(d) andmete vastu. Leht tekib
@@ -42,7 +43,7 @@ export const TOPIC_DEFS: TopicDef[] = [
   { slug: "turundus", label: "Turundus", synonyms: ["marketing", "digiturundus", "bränding", "sisuturundus"], match: ["turund", "marketing", "bränd", "reklaam", "sotsiaalmeedia"] },
   { slug: "muuk", label: "Müük ja kliendisuhted", synonyms: ["sales", "kliendihaldus", "läbirääkimised"], match: ["müügi", "müük", "sales", "kliendisuh", "kliendihald", "läbirääki"] },
   { slug: "personalijuhtimine", label: "Personalijuhtimine (HR)", synonyms: ["HR", "värbamine", "talendijuhtimine", "human resources"], match: ["personalijuh", "personali juht", "värbami", "human resource", "töösuhe", "talendijuh"] },
-  { slug: "kuberturve", label: "Küberturve ja infoturve", synonyms: ["cybersecurity", "infoturve", "andmekaitse", "GDPR"], match: ["küberturve", "küberturbe", "infoturve", "infoturbe", "cyber", "andmekaitse", "gdpr"] },
+  { slug: "kuberturve", label: "Küberturve ja infoturve", synonyms: ["küberturvalisus", "infoturvalisus", "cybersecurity", "andmekaitse", "GDPR"], match: [...securityTerms, "cyber", "andmekaitse", "gdpr"] },
   { slug: "programmeerimine", label: "Programmeerimine ja tarkvaraarendus", synonyms: ["coding", "tarkvaraarendus", "veebiarendus", "Python"], match: ["programmeeri", "tarkvaraaren", "tarkvara aren", "veebiaren", "full-stack", "arendaja", "pythoni"] },
   { slug: "haridus", label: "Õpetaja ja haridus", synonyms: ["pedagoogika", "õpetajakoolitus", "didaktika"], match: ["õpetaj", "pedagoog", "didaktik", "kasvataja", "haridusvald"] },
   { slug: "haridustehnoloogia", label: "Haridustehnoloogia ja e-õpe", synonyms: ["e-õpe", "digiõpe", "õpidisain"], match: ["haridustehnoloog", "e-õpe", "e-õppe", "digiõpe", "õpidisain"] },
@@ -89,6 +90,23 @@ export const topics: Topic[] = TOPIC_DEFS.map((def) => {
   .sort((a, b) => b.entries.length - a.entries.length);
 
 export const topicBySlug = new Map(topics.map((t) => [t.slug, t]));
+
+// Programmi nimi ja õpiväljundi tekst võivad olla õppekeelest erinevas keeles.
+export function programmeLanguage(entry: Pick<Entry, "language">): string {
+  return entry.language
+    ? `Õpe ${languageLabel(entry.language).toLowerCase()} keeles`
+    : "Õppekeel on märkimata";
+}
+
+export function topicLanguages(entries: Pick<Entry, "language">[]): string {
+  const counts = new Map<string, number>();
+  for (const { language } of entries) {
+    const key = language ?? "unknown";
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.keys()].sort(languageSort)
+    .map(key => `${languageLabel(key).toLowerCase()} ${counts.get(key)}`).join(", ");
+}
 
 // Õpiväljundid, mis sisaldavad teema otsingusõna — "õpiväljundite järgi" vaade lehel.
 export function topicOutcomes(t: Topic): { text: string; slug: string; name: string }[] {

@@ -1,5 +1,6 @@
-import { catalog } from "./catalog";
-import { cleanOutcomeTexts } from "./outcomes";
+import { catalog } from "./catalog/index.ts";
+import { cleanOutcomeTexts } from "./outcomes.ts";
+import { securityTerms } from "./skillSynonyms.ts";
 
 // Karjäärilehed (#3). Iga karjäär seob rolli kataloogi programmidega ja tõstab esile
 // "portfoolio-sõbralikud" programmid (kus saab teha päris töid / praktilise väljundi).
@@ -13,6 +14,7 @@ export interface CareerDef {
   role: string;
   intro: string;
   match: string[];
+  matchIntroOnly?: boolean;
 }
 
 export const CAREER_DEFS: CareerDef[] = [
@@ -22,7 +24,7 @@ export const CAREER_DEFS: CareerDef[] = [
   { slug: "raamatupidaja", role: "Raamatupidaja", intro: "Raamatupidaja hoiab ettevõtte arvepidamise korras ja aruanded õiged.", match: ["raamatupida", "arvestus", "maksund", "accounting", "finantsarvestus"] },
   { slug: "turundusspetsialist", role: "Turundusspetsialist", intro: "Turundusspetsialist toob kliendid kohale ja kasvatab brändi.", match: ["turund", "marketing", "bränd", "sotsiaalmeedia", "sisuturund", "reklaam"] },
   { slug: "personalijuht", role: "Personalijuht (HR)", intro: "Personalijuht hoolitseb värbamise, töösuhete ja inimeste arengu eest.", match: ["personalijuh", "personali juht", "värbami", "töösuhe", "talendijuh", "human resource"] },
-  { slug: "kuberturve", role: "Küberturbe spetsialist", intro: "Küberturbe spetsialist kaitseb ettevõtte andmeid ja süsteeme.", match: ["küberturve", "küberturbe", "infoturve", "infoturbe", "cyber", "andmekaitse"] },
+  { slug: "kuberturve", role: "Küberturbe spetsialist", intro: "Küberturbe spetsialist kaitseb ettevõtte andmeid ja süsteeme.", match: [...securityTerms, "küberoh", "cyber", "andmekaitse"], matchIntroOnly: true },
   { slug: "ux-disainer", role: "UX-disainer", intro: "UX-disainer teeb toote kasutajale lihtsaks, selgeks ja meeldivaks.", match: ["kasutajakogemus", "ux", "kasutajaliides", "teenusedisain", "disain"] }
 ];
 
@@ -44,11 +46,17 @@ export interface Career extends CareerDef {
   portfolio: Entry[];
 }
 
+export function matchesCareer(def: CareerDef, entry: Entry): boolean {
+  // Üksik küberturbe õpiväljund sobib teemavõrdlusse. Karjäärilehel
+  // peab seos selguma juba programmi nimest, kirjeldusest või eesmärgist.
+  const text = def.matchIntroOnly
+    ? [entry.name, entry.summary, entry.goalText].filter(Boolean).join(" ").toLowerCase()
+    : blob(entry);
+  return def.match.some((term) => text.includes(term));
+}
+
 export const careers: Career[] = CAREER_DEFS.map((def) => {
-  const entries = catalog.filter((e) => {
-    const b = blob(e);
-    return def.match.some((m) => b.includes(m));
-  });
+  const entries = catalog.filter((entry) => matchesCareer(def, entry));
   const portfolio = entries.filter(isPortfolioFriendly);
   return { ...def, entries, portfolio };
 }).filter((c) => c.entries.length >= 1);

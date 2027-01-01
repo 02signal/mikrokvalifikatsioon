@@ -5,7 +5,8 @@ import Nav from "../../components/Nav.astro";
 import Footer from "../../components/Footer.astro";
 import "../../styles/global.css";
 import { careers, type Career } from "../../data/careers";
-import { fieldsWithSlug, catalogCheckedAt } from "../../data/catalog";
+import { fieldsWithSlug, catalogUpdatedAt } from "../../data/catalog";
+import { programmeLanguage, topicBySlug } from "../../data/topics";
 import { toCourse } from "../../data/courseSchema";
 import LaborDemandStats from "../../components/LaborDemandStats.astro";
 import SalaryStats from "../../components/SalaryStats.astro";
@@ -34,7 +35,8 @@ const { entries, portfolio } = career;
 const careerIsco = CAREER_ISCO[career.slug] ?? "2";
 const careerSubmajor = CAREER_SUBMAJOR[career.slug] ?? "";
 const roleLower = career.role.replace(/\s*\(.*?\)\s*/g, "").toLowerCase();
-const checkedAtText = catalogCheckedAt.split("-").reverse().join(".");
+const updatedAtText = catalogUpdatedAt.split("-").reverse().join(".");
+const broaderTopic = career.matchIntroOnly ? topicBySlug.get(career.slug) : undefined;
 const otherEntries = entries.filter((e) => !portfolio.includes(e));
 const fieldsCovered = fieldsWithSlug.filter((f) => entries.some((e) => e.field === f.field));
 
@@ -48,7 +50,7 @@ const description = `${career.role} karjäärirada: mida amet teeb, kuidas alust
 const faq = [
   { q: `Kas alustajana saab ${roleLower} tööd?`,
     a: `Saab, aga konkurents on tihe: avaldusi laekub sadu ja trend kasvab. Tööandjad ütlevad, et tugevaid kandidaate on üksikuid – otsustavad isikuomadused ja see, mida oled päriselt teinud (portfoolio), mitte ainult CV-rida. Ehita päris tööde portfoolio juba õppe ajal.` },
-  { q: `Milline õpe aitab ${roleLower}na alustada?`,
+  { q: "Milline õpe aitab selles ametis alustada?",
     a: `Allpool on ${entries.length} sobivat mikrokvalifikatsiooni ja mikrokraadi${portfolio.length ? `, sealhulgas ${portfolio.length} portfoolio-sõbralikku, kus saab teha päris töid` : ""}. Vali õpe, mille väljund on midagi käegakatsutavat.` },
   { q: `Kes maksab ${roleLower} õppe eest?`,
     a: `Sageli ei maksa õppija kõike ise: tööandja koolituseelarve, õppekava enda rahastus või õppija ise. Vaata lähemalt lehelt „Kes maksab?".` }
@@ -114,7 +116,12 @@ const schema = {
           <span class="eyebrow">Karjäärirada</span>
           <h1>{career.role}: kuidas alustada ja läbi lüüa</h1>
           <p>{career.intro}</p>
-          <p class="report-date">Andmed kontrollitud: {checkedAtText}</p>
+          {broaderTopic && (
+            <p>Siin on õppekavad, mille nimes, kirjelduses või eesmärgis on valdkond eraldi välja toodud.
+              {" "}<a href={`/teema/${broaderTopic.slug}/`}>Vaata ka programme, kus teema esineb õpiväljundites</a>.
+            </p>
+          )}
+          <p class="report-date">Kataloogi uuendati {updatedAtText}. Vastuvõtu aega kontrolli kooli lehelt.</p>
         </div>
       </section>
 
@@ -131,7 +138,7 @@ const schema = {
             </p>
           </div>
           <div class="detail-block">
-            <h2>Kuidas {roleLower}na läbi lüüa</h2>
+            <h2>Kuidas selles ametis läbi lüüa?</h2>
             <ul class="check">
               <li><strong>Ehita portfoolio</strong> – päris tööd ja projektid, mida saad näidata.</li>
               <li><strong>Näita isikuomadusi</strong> – algatust, õppimisvõimet, koostööd.</li>
@@ -160,6 +167,7 @@ const schema = {
                   <a class="prog-name" href={`/kataloog/${entry.slug}/`} data-track-event="cta_click" data-track-label="career_to_portfolio">{entry.name}</a>
                   <p class="prog-prov">{entry.provider}</p>
                   <p class="prog-facts">
+                    <span>{programmeLanguage(entry)}</span>
                     {entry.field && <span class="tag">{entry.field}</span>}
                     {entry.ects != null && <span>{entry.ects} EAP</span>}
                     {entry.priceText && <span>{entry.priceText}</span>}
@@ -174,13 +182,14 @@ const schema = {
       {otherEntries.length > 0 && (
         <section class="white">
           <div class="section-inner">
-            <h2 class="block-title">Kõik {career.role} õppega seotud programmid ({entries.length})</h2>
+            <h2 class="block-title">{portfolio.length ? "Teised seotud programmid" : "Seotud programmid"} ({otherEntries.length})</h2>
             <ul class="prog-grid">
               {otherEntries.map((entry) => (
                 <li class="prog-card">
                   <a class="prog-name" href={`/kataloog/${entry.slug}/`} data-track-event="cta_click" data-track-label="career_to_detail">{entry.name}</a>
                   <p class="prog-prov">{entry.provider}</p>
                   <p class="prog-facts">
+                    <span>{programmeLanguage(entry)}</span>
                     {entry.field && <span class="tag">{entry.field}</span>}
                     {entry.ects != null && <span>{entry.ects} EAP</span>}
                     {entry.priceText && <span>{entry.priceText}</span>}

@@ -70,15 +70,6 @@ const brand = "mikrokvalifikatsioon";
   </script>
 ) : null}
 
-{umamiWebsiteId ? (
-  <script
-    is:inline
-    defer
-    src={`${umamiHost}/script.js`}
-    data-website-id={umamiWebsiteId}
-  ></script>
-) : null}
-
 <div class="cookie-banner" data-cookie-banner hidden>
   <div>
     <strong>Küpsised</strong>
@@ -125,82 +116,71 @@ const brand = "mikrokvalifikatsioon";
 
 <script is:inline define:vars={{ brand }}>
   (() => {
-    const attributionKey = "digiteekaart:attribution";
-    const lastCtaKey = "digiteekaart:last_cta";
-    const campaignKeys = [
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_term",
-      "utm_content",
-      "gclid",
-      "gbraid",
-      "wbraid",
-      "msclkid",
-      "fbclid",
-      "li_fat_id"
-    ];
-
-    const safeJsonRead = (key) => {
+    const page = (value) => {
+      if (!value || typeof value !== "string") return null;
       try {
-        return JSON.parse(sessionStorage.getItem(key) || "{}") || {};
-      } catch {
-        return {};
+        const url = new URL(value, window.location.href);
+        return /^https?:$/.test(url.protocol) ? url : null;
+      } catch { return null; }
+    };
+    const campaign = (params) => {
+      const values = {};
+      for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+        const tags = params.getAll(key);
+        if (tags.length > 1) return {};
+        if (tags.length && !/^[a-z0-9][a-z0-9._-]{0,62}$/i.test(tags[0])) return {};
+        if (tags.length) values[key] = tags[0];
       }
+      return values;
     };
 
-    const safeJsonWrite = (key, value) => {
-      try {
-        sessionStorage.setItem(key, JSON.stringify(value));
-      } catch {
-        // If storage is unavailable, events still work without attribution context.
+    // Filter the automatic page view and event copies without rewriting real URLs.
+    window.mkvalBeforeSend = (_type, payload) => {
+      const url = page(payload?.url);
+      if (!url) return null;
+      const referrer = page(payload.referrer);
+      const tags = campaign(url.searchParams);
+      const query = new URLSearchParams(tags).toString();
+      const clean = {
+        ...payload,
+        url: url.origin + url.pathname + (query ? "?" + query : ""),
+        referrer: referrer ? referrer.origin + "/" : ""
+      };
+      if (payload.data && typeof payload.data === "object") {
+        const data = { ...payload.data };
+        // Search fields can be prefilled by ?q=. Keep result counts and event names.
+        for (const key of Object.keys(data)) {
+          if (/^(utm_.*|gclid|gbraid|wbraid|msclkid|fbclid|li_fat_id|term|search_term)$/i.test(key)) delete data[key];
+        }
+        for (const key of ["landing_path", "source_path", "cta_path"]) {
+          if (key in data) data[key] = page(data[key])?.pathname || "";
+        }
+        if ("cta_href" in data) {
+          const cta = page(data.cta_href);
+          data.cta_href = cta ? cta.origin + cta.pathname : "";
+        }
+        if ("referrer_host" in data) data.referrer_host = referrer?.hostname || "";
+        clean.data = { ...data, ...tags };
       }
+      return clean;
     };
 
-    const referrerHost = (referrer) => {
-      if (!referrer) return "";
-      try {
-        return new URL(referrer).hostname;
-      } catch {
-        return "";
-      }
-    };
-
-    const captureAttribution = () => {
+    // ADR-039: keep campaign and CTA in this document only. Never read old tab state.
+    const landing = (() => {
       const params = new URLSearchParams(window.location.search);
-      const current = safeJsonRead(attributionKey);
-      const now = new Date().toISOString();
-
-      if (!current.landingPage) {
-        current.landingPage = window.location.href;
-        current.landingPath = `${window.location.pathname}${window.location.search}`;
-        current.firstReferrer = document.referrer || "";
-        current.referrerHost = referrerHost(document.referrer);
-        current.firstSeenAt = now;
-      }
-
-      current.currentPage = window.location.href;
-      current.currentPath = `${window.location.pathname}${window.location.search}`;
-      current.lastSeenAt = now;
-
-      let hasCampaignValue = false;
-      campaignKeys.forEach((key) => {
-        const value = params.get(key);
-        if (!value) return;
-        hasCampaignValue = true;
-        current[key] = value;
-      });
-
-      if (hasCampaignValue) {
-        current.campaignCapturedAt = now;
-      }
-
-      safeJsonWrite(attributionKey, current);
-      return current;
-    };
-
-    const getAttribution = () => captureAttribution();
-    const getLastCta = () => safeJsonRead(lastCtaKey);
+      const ref = page(document.referrer);
+      const clickKeys = ["gclid", "gbraid", "wbraid", "msclkid", "fbclid", "li_fat_id"];
+      return {
+        landingPage: window.location.origin + window.location.pathname,
+        landingPath: window.location.pathname,
+        referrerHost: ref && ref.hostname !== window.location.hostname ? ref.hostname : "",
+        ...campaign(params),
+        click_id_type: clickKeys.find((key) => params.has(key)) || ""
+      };
+    })();
+    let documentCta = {};
+    const getAttribution = () => ({ ...landing });
+    const getLastCta = () => ({ ...documentCta });
     const compactAttribution = () => {
       const attribution = getAttribution();
       const lastCta = getLastCta();
@@ -211,14 +191,11 @@ const brand = "mikrokvalifikatsioon";
         utm_medium: attribution.utm_medium || "",
         utm_campaign: attribution.utm_campaign || "",
         utm_content: attribution.utm_content || "",
-        utm_term: attribution.utm_term || "",
-        click_id_type: attribution.gclid ? "gclid" : attribution.msclkid ? "msclkid" : attribution.fbclid ? "fbclid" : attribution.li_fat_id ? "li_fat_id" : "",
+        click_id_type: attribution.click_id_type,
         last_cta_label: lastCta.cta_label || "",
         last_cta_event: lastCta.event_name || ""
       };
     };
-
-    captureAttribution();
 
     const track = (eventName, params = {}) => {
       const detail = {
@@ -232,7 +209,7 @@ const brand = "mikrokvalifikatsioon";
       if (typeof window.gtag === "function") {
         window.gtag("event", eventName, detail);
       }
-      // Same name, same properties, second sink. If Umami is not configured
+      // Umami filters URL-derived fields just before sending. If Umami is not configured
       // for this site the call is simply absent - never a thrown error on a
       // visitor's page.
       if (window.umami && typeof window.umami.track === "function") {
@@ -300,14 +277,15 @@ const brand = "mikrokvalifikatsioon";
       // Only a real cross-brand (or fully external) handoff gets stamped -
       // same-brand internal navigation should not claim to be one.
       const targetBrand = resolveTargetBrand(target);
+      const destination = target instanceof HTMLAnchorElement ? page(target.href) : null;
       const cta = {
         event_name: eventName,
         cta_label: target.getAttribute("data-track-label") || target.textContent?.trim() || "",
-        cta_href: target instanceof HTMLAnchorElement ? target.href : "",
-        cta_path: target instanceof HTMLAnchorElement ? `${target.pathname}${target.search}${target.hash}` : "",
+        cta_href: destination ? destination.origin + destination.pathname : "",
+        cta_path: destination?.pathname || "",
         clicked_at: new Date().toISOString()
       };
-      safeJsonWrite(lastCtaKey, cta);
+      documentCta = cta;
       track(eventName, {
         cta_label: cta.cta_label,
         cta_href: cta.cta_href,
@@ -345,3 +323,13 @@ const brand = "mikrokvalifikatsioon";
     });
   })();
 </script>
+
+{umamiWebsiteId ? (
+  <script
+    is:inline
+    defer
+    src={`${umamiHost}/script.js`}
+    data-website-id={umamiWebsiteId}
+    data-before-send="mkvalBeforeSend"
+  ></script>
+) : null}

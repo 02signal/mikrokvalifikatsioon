@@ -4,9 +4,11 @@ import Footer from "../../components/Footer.astro";
 import "../../styles/global.css";
 import Nav from "../../components/Nav.astro";
 import { catalog, providers, fields, fieldsWithSlug, providersWithSlug, catalogCheckedAt, catalogUpdatedAt } from "../../data/catalog";
+import { topicBySlug, topicLanguages } from "../../data/topics";
 import { outboundUrl } from "../../data/courseSchema";
 import { ehisCadenceNote, ehisFetchedAt, ehisProgrammeCount, ehisProviderCount } from "../../data/ehisFacts";
 
+const securityTopic = topicBySlug.get("kuberturve");
 const checkedAtText = catalogCheckedAt.split("-").reverse().join(".");
 const updatedAtText = catalogUpdatedAt.split("-").reverse().join(".");
 const ehisFetchedAtText = ehisFetchedAt.slice(0, 10).split("-").reverse().join(".");
@@ -127,7 +129,16 @@ const schema = {
               </select>
             </div>
           </div>
-          <p class="field-help" data-catalog-count>{catalog.length} võrreldavat programmi</p>
+          <p class="field-help" data-catalog-count role="status">{catalog.length} võrreldavat programmi</p>
+          {securityTopic && (
+            <p class="field-help" data-security-topic hidden>
+              Nimeotsing hõlmab nii küberturvet kui ka infoturvet.{" "}
+              <a href="/teema/kuberturve/" data-track-event="cta_click" data-track-label="catalog_to_kuberturve">
+                Vaata ka programme, kus küberturve on osa õppest
+              </a>{" "}
+              Teemalehel näed kõiki koole ja õppekeeli ({topicLanguages(securityTopic.entries)}).
+            </p>
+          )}
 
           <nav class="field-links" aria-label="Sirvi valdkonniti">
             <span>Võrdle kataloogi valdkonniti:</span>
@@ -303,6 +314,8 @@ const schema = {
     </style>
 
     <script>
+      import { catalogNameTerms } from "../../data/skillSynonyms";
+      const topic = document.querySelector<HTMLElement>("[data-security-topic]");
       const search = document.querySelector("[data-catalog-search]") as HTMLInputElement | null;
       const fieldSelect = document.querySelector("[data-catalog-field]") as HTMLSelectElement | null;
       const providerSelect = document.querySelector("[data-catalog-provider]") as HTMLSelectElement | null;
@@ -335,14 +348,15 @@ const schema = {
       };
 
       const applyFilters = (): void => {
-        const term = (search?.value || "").trim().toLowerCase();
+        const terms = catalogNameTerms(search?.value || "");
+        if (topic) topic.hidden = terms.length === 1;
         const field = fieldSelect?.value || "";
         const provider = providerSelect?.value || "";
         const language = languageSelect?.value || "";
         let visible = 0;
         for (const entry of entries) {
           const show =
-            (!term || (entry.dataset.name || "").includes(term)) &&
+            terms.some((term) => (entry.dataset.name || "").includes(term)) &&
             (!field || entry.dataset.field === field) &&
             (!provider || entry.dataset.provider === provider) &&
             (!language || entry.dataset.language === language);
@@ -350,7 +364,7 @@ const schema = {
           if (show) visible += 1;
         }
         lastVisible = visible;
-        if (count) count.textContent = `${visible} võrreldavat programmi`;
+        if (count) count.textContent = visible === 1 ? "1 võrreldav programm" : `${visible} võrreldavat programmi`;
         clearTimeout(searchTimer);
         searchTimer = setTimeout(trackSearch, 600);
       };
