@@ -179,7 +179,7 @@ const schema = {
               );
             })}
           </ul>
-          <p class="field-help" data-outcome-empty hidden>Selle märksõnaga õpiväljundit ei leitud. Proovi laiemat sõna või <a href="/kataloog/">sirvi kataloogi</a>, või <a href="/kataloog/#kusi-oskust">küsi uut oskust</a>.</p>
+          <p class="field-help" data-outcome-empty hidden>Selle märksõnaga õpiväljundit ei leitud. Proovi laiemat sõna või <a href="/kataloog/">sirvi kataloogi</a>, või <a href="/kataloog/#kusi-oskust" data-track-event="cta_click" data-track-label="oskused_empty_demand">küsi uut oskust</a>.</p>
         </div>
       </section>
 
@@ -317,6 +317,7 @@ const schema = {
 
     <script>
       import { computeFit, type CoverageRow } from "../../lib/outcome-fit";
+      import { outcomeSkillTag } from "../../lib/outcome-ref";
       import { expandQuery } from "../../lib/skill-match";
       import { skillSynonyms } from "../../data/skillSynonyms";
       import {
@@ -342,14 +343,13 @@ const schema = {
       let lastExpanded = false;
       let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-      // Salvesta alles kirjutamise vaibumisel: oma `outcome_search` (tulemustega, sh 0 = auk)
-      // + GA4-natiivne `view_search_results`/`search_term` (näha GA4 "Otsingusõnad" aruandes).
+      // Kasutame otsingus ainult etteantud oskusrühmi.
       const trackSearch = (): void => {
         const term = (search?.value || "").trim().toLowerCase();
         if (!term || term.length < 3 || term === lastTracked) return;
         lastTracked = term;
-        track("outcome_search", { term: term.slice(0, 60), results: visibleNow, expanded: lastExpanded });
-        track("view_search_results", { search_term: term.slice(0, 80), results: visibleNow, source: "oskused" });
+        track("outcome_search", { term: outcomeSkillTag(term), skill_group: outcomeSkillTag(term), results: visibleNow, expanded: lastExpanded });
+        track("view_search_results", { search_term: outcomeSkillTag(term), results: visibleNow, source: "oskused" });
       };
 
       const apply = (): void => {
